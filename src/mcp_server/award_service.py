@@ -1,18 +1,15 @@
 """Award lookups: read-through cache in front of the live API."""
 
-import logging
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from src.config import ToolsConfig
 from src.ingest.source import AwardSource
+from src.mcp_server.cached import ReadThroughCache
 from src.mcp_server.errors import ToolInputError
 from src.mcp_server.shaping import trim_award, trim_transactions
-from src.utils.http.json_client import ApiError
 from src.utils.repository import CacheRepository
-
-logger = logging.getLogger(__name__)
 
 # USAspending's own ID, e.g. CONT_AWD_36C77624C0113_3600_-NONE-_-NONE-
 INTERNAL_ID = re.compile(r"^CONT_AWD_[A-Za-z0-9_\-]{6,120}$")
@@ -29,21 +26,19 @@ class AwardService:
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._source = source
-        self._cache = cache
         self._config = config
-        self._clock = clock
-        self._ttl = timedelta(hours=config.cache_ttl_hours)
+        self._cache = ReadThroughCache(cache, timedelta(hours=config.cache_ttl_hours), clock)
 
     def get_award(self, award_id: str) -> dict:
         internal_id = self._resolve(award_id)
-        detail, as_of, stale = self._cached(f"award:{internal_id}", lambda: self._source.detail(internal_id))
+        detail, as_of, stale = self._cache.get(f"award:{internal_id}", lambda: self._source.detail(internal_id))
         return self._wrap(
             "award", internal_id, as_of, stale, trim_award(detail, self._config.text_max_chars)
         )
 
     def get_transactions(self, award_id: str) -> dict:
         internal_id = self._resolve(award_id)
-        rows, as_of, stale = self._cached(
+        rows, as_of, stale = self._cache.get(
             f"transactions:{internal_id}", lambda: self._source.transactions(internal_id)
         )
         body = trim_transactions(rows, self._config.text_max_chars, self._config.max_transactions)
@@ -69,7 +64,7 @@ class AwardService:
                 "award_id must be a contract number like 36C77624C0113 "
                 "or a USAspending ID starting with CONT_AWD_."
             )
-        matches, _, _ = self._cached(
+        matches, _, _ = self._cache.get(
             f"resolve:{identifier.upper()}", lambda: self._source.resolve_piid(identifier)
         )
         if not matches:
@@ -81,20 +76,3 @@ class AwardService:
             listed = ", ".join(matches)
             raise ToolInputError(f"{identifier} matches several awards; use one of: {listed}")
         return matches[0]
-
-    def _cached(self, key: str, fetch: Callable[[], dict | list]) -> tuple[dict | list, datetime, bool]:
-        """Returns (data, when it was fetched, whether it is older than the allowed age)."""
-        entry = self._cache.get(key)
-        now = self._clock()
-        if entry and now - entry.fetched_at < self._ttl:
-            return entry.payload, entry.fetched_at, False
-        try:
-            data = fetch()
-        except ApiError as error:
-            if entry is None:
-                raise
-            # Better an old answer, clearly labelled, than none
-            logger.warning("API failed (%s); serving cached %s", error, key)
-            return entry.payload, entry.fetched_at, True
-        self._cache.put(key, data)
-        return data, now, False

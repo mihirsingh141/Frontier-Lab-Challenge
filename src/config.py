@@ -58,6 +58,8 @@ class ToolsConfig(BaseModel):
     sql_timeout_seconds: PositiveFloat = 5
     text_max_chars: PositiveInt = 300
     max_transactions: PositiveInt = 200
+    rule_max_chars: PositiveInt = 8000  # one regulation section, longer is cut
+    ecfr_base_url: str = "https://www.ecfr.gov/api"
 
 
 class AppConfig(BaseModel):

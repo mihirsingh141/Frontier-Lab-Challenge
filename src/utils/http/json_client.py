@@ -15,7 +15,11 @@ MAX_BACKOFF_SECONDS = 30
 
 
 class ApiError(Exception):
-    """A request failed for good."""
+    """A request failed for good. `status` is the HTTP status when there was one."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 class JsonApiClient:
@@ -34,6 +38,12 @@ class JsonApiClient:
         self._sleep = sleep
 
     def request(self, method: str, path: str, body: dict | None = None) -> dict:
+        return self._call(method, path, body, lambda response: response.json())
+
+    def request_text(self, method: str, path: str) -> str:
+        return self._call(method, path, None, lambda response: response.text)
+
+    def _call(self, method: str, path: str, body: dict | None, parse: Callable):
         for attempt in range(self._max_retries + 1):
             self._limiter.wait()  # retries are rate-limited too
             retry_after = None
@@ -41,11 +51,12 @@ class JsonApiClient:
                 response = self._client.request(method, path, json=body)
                 if response.status_code not in RETRY_STATUSES:
                     response.raise_for_status()
-                    return response.json()
+                    return parse(response)
                 problem = f"HTTP {response.status_code}"
                 retry_after = response.headers.get("Retry-After")
             except httpx.HTTPStatusError as error:
-                raise ApiError(f"{method} {path}: HTTP {error.response.status_code}") from error
+                status = error.response.status_code
+                raise ApiError(f"{method} {path}: HTTP {status}", status) from error
             except (httpx.TransportError, ValueError) as error:
                 # Timeouts, dropped connections, truncated JSON
                 problem = type(error).__name__
