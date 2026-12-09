@@ -1,6 +1,6 @@
 # Contract Review Assistant: Problem and Plan
 
-*Frontier Labs Build Challenge. Draft of 2026-12-08. Due 2026-12-15, target 2026-12-14.*
+*Frontier Labs Build Challenge. Updated 2026-12-09. Due 2026-12-15, target 2026-12-14.*
 
 ## Problem
 
@@ -25,121 +25,138 @@ This assistant flags which awards deserve attention and assembles a cited review
 ```
 User
  |
-Orchestrator (plans, delegates, enforces limits, writes the report)
- |-- Spending analyst   awards, changes, peer baseline, vendor history
- |-- Document analyst   solicitation files
- |-- Rules analyst      FAR and VA acquisition rules
- |-- Verifier           checks each claim against its source; can send back once
- |
-MCP server (read-only tools, caching, retries)
- |
-USAspending API | Postgres baseline | saved SAM.gov PDFs | eCFR API
+FastAPI  ->  review graph:  Orchestrator  ->  Verifier (code)  ->  Report
+                                 |                 ^ one retry with the reasons
+                                 |-- Spending analyst   (built)
+                                 |-- Document analyst   (no tools yet)
+                                 |-- Rules analyst      (no tools yet)
+                                 v
+                  MCP server (stdio subprocess, read-only tools)
+                                 |
+        USAspending API (cached) | Postgres baseline (read-only role) | SAM.gov PDFs | eCFR
 ```
 
-Agents are split by tools and context. Skills are split by procedure.
+- **Orchestrator:** a Deep Agent. It only delegates and writes claims; it has no data tools.
+- **Verifier:** plain code, always runs, outside the agent. It checks that each cited record was really retrieved and that every number in the claim appears in the cited records. Rejected claims go back once with the reasons; the report shows verified claims only.
+- **Agents** are split by the tools and context they need. **Skills** are split by procedure.
+- **Evidence:** an MCP interceptor records every tool result per run, so the agent cannot alter what the verifier checks against.
 
-**Handoff format:** task in; `[claim, source, confidence]` and gaps out.
+### Tools (MCP server)
 
-**Draft tools:** `search_awards`, `get_award`, `get_transactions`, `compare_to_baseline`, `get_vendor_history`, `search_documents`, `get_passage`, `search_rules`, `get_rule`
+| Tool | Source | Status |
+|---|---|---|
+| `get_award` | USAspending API, cached 24h, stale copy if API is down | Built |
+| `get_award_transactions` | USAspending API, same cache | Built |
+| `execute_sql` | Postgres, role `agent_readonly`: SELECT on the `agent` views only, read-only sessions, 5s timeout, 50-row cap | Built |
+| `get_vendor_history` | USAspending API | Planned |
+| `search_rules`, `get_rule` | eCFR by date | Planned |
+| `search_documents`, `get_passage` | Document index | Planned |
 
-| Skill | Used by |
-|---|---|
-| `cost-growth-review` | Spending analyst |
-| `competition-review` | Spending analyst |
-| `scope-comparison` | Document analyst |
-| `rule-lookup` | Rules analyst |
-| `citation-and-wording` | Verifier, orchestrator |
+Safety of `execute_sql` rests on the database role, not on checking the query text.
+
+### Skills
+
+| Skill | Used by | Status |
+|---|---|---|
+| `cost-growth-review` (includes the baseline schema) | Spending analyst | Built |
+| `competition-review` | Spending analyst | Planned |
+| `scope-comparison` | Document analyst | Planned |
+| `rule-lookup` | Rules analyst | Planned |
+| `citation-and-wording` | Verifier, orchestrator | Planned |
 
 ## Repository layout
 
 ```
-app/                 FastAPI service
-  models/            Pydantic models
-  routers/           one router per file
-  main.py            registers routers, runs uvicorn
-ui/                  Streamlit demo frontend (calls the API over HTTP)
-src/                 core logic
-  agents/            orchestrator and subagents
-  mcp_server/        read-only tools
-  ingest/            baseline and document index builders
-  skills/            SKILL.md files
-  utils/llm_provider/ chat model classes
-  utils/repository/   database access and its SQL (ingestion)
+app/                  FastAPI service (models/, routers/, main.py)
+ui/                   Streamlit demo frontend (calls the API over HTTP)
+src/
+  agents/             orchestrator, subagents, verifier, graph, evidence, MCP client
+  mcp_server/         tools and their services
+  ingest/             USAspending ingestion (search, fetch, retry rounds)
+  skills/             SKILL.md files, one folder per analyst
+  utils/llm_provider/ chat model classes (anthropic, openai)
+  utils/repository/   database access behind base classes; postgres + its SQL
   utils/checkpointer/ where chat state is saved
-config/config.yaml   model choice per agent
+  utils/http/         rate limiter and retrying JSON client
+config/config.yaml    models per role, database backend, limits
 tests/
-data/                local database and PDFs (not committed)
+data/                 PDFs (not committed)
 pyproject.toml, Dockerfile, docker-compose.yml
 ```
-
-**Status (2026-12-08):** agent scaffold in place on `develop`. No data tools or skills yet, so every claim is rejected as unsupported. Not yet run against a real model.
 
 ## Data sources
 
 | Source | Use | Status |
 |---|---|---|
-| USAspending API (no key) | Awards, transactions, vendor history | Tested |
-| Postgres peer baseline | Fixed SQL for percentiles and screening | Built: 1,319 VA construction awards, FY2022-2024 |
-| SAM.gov | Solicitation, scope, Q&A, bids; saved in advance | Listings seen for one contract; no files opened |
+| USAspending API (no key) | Awards, transactions | Built: ingestion of 1,319 VA construction awards (FY2022-2024) and live lookup |
+| Postgres baseline | Peer comparison through `execute_sql` | Built |
+| SAM.gov | Solicitation, scope, Q&A, bids; saved in advance | Listings seen for one contract; no files opened or downloaded yet |
 | eCFR Title 48 (no key) | Rules as of the signing date | Tested; needs compression enabled |
 | SAM.gov Exclusions | Barred vendors | Stretch goal, untested |
 
 ## Knowledge bases
 
-Proposed design; none is built yet.
-
 | Store | Holds | Created by | Updated by |
 |---|---|---|---|
-| Peer baseline (Postgres, built) | Peer contracts and their transactions | `POST /ingestions` | New run each time; published only if complete |
-| Document index (SQLite FTS5) | Text from SAM.gov PDFs in `data/documents/<contract_id>/` | Manual download, then `python -m src.ingest.index_documents` | Rerun; unchanged file hashes are skipped; amendments keep their dates |
-| Rules cache | FAR and VA rule sections | Filled on first request from eCFR | Keyed by section and date; warmed before the demo |
+| Peer baseline (Postgres, built) | Awards and transactions | `POST /ingestions`; every award tracked in `meta.ingest_awards`; failed awards retried in up to 3 extra rounds; published only if complete | New run each time |
+| Response cache (Postgres, built) | Single-award API responses | Filled on first lookup | Replaced after 24h |
+| Document index (planned, Postgres full-text search) | Text from SAM.gov PDFs in `data/documents/<contract_id>/` | Manual download, then an index script | Rerun; unchanged file hashes skipped |
+| Rules cache (planned) | FAR and VA rule sections | Filled on first request from eCFR | Keyed by section and date; warmed before the demo |
 
-Skills hold the review procedures: written by hand, versioned in git.
+Skills are written by hand and versioned in git.
 
-- Every record carries its source link and retrieved date. Each build records what failed.
-- Each report records the baseline version used, since a stale baseline can change a flag.
-- No scheduling this week. With a client: scheduled jobs, incremental loads, a managed database and document store, alerts and data quality checks.
+- Every record carries its source link and retrieved date.
+- Each report should record the baseline version used, since a stale baseline can change a flag.
+- No scheduling this week. With a client: scheduled jobs, incremental loads, managed storage, alerts and data quality checks.
 
 ## Design choices
 
-- Code and SQL compute the numbers; the LLM plans, investigates and explains.
-- Agents call fixed queries and don't write SQL.
-- PDFs are parsed ahead of time into SQLite with keyword search (FTS5). No vector database.
+- Code and SQL compute the numbers; the LLM plans, investigates and explains. The spending analyst may write read-only SQL, so any figure it reports must come out of a query result.
 - All retrieved text is untrusted data. Every claim needs a citation.
 - Reports say "flagged for review", never "fraud" or "waste".
+- The database sits behind base classes; the backend is chosen in config (only Postgres exists).
 
 ## Guardrails, evaluation, observability
 
-- Read-only tools, input validation, step and token limits.
-- Retries with backoff and jitter, timeouts, cached fallback.
-- About 20 golden cases: correct figures, citations, right skill loaded, refusals, planted prompt injection. Compare with a single-agent baseline.
-- Log every agent step, tool call, latency and token count.
+| Area | Status |
+|---|---|
+| Read-only tools, read-only database role, input validation | Built |
+| Citation and figure verification | Built |
+| Step limit (40 per agent run), per-request timeouts, retries with backoff and jitter | Built |
+| Token limit per run | Not built |
+| About 20 golden cases (figures, citations, refusals, planted injection); compare with a single-agent baseline | Not built |
+| Trace of every agent step, tool call, latency and token count | Not built |
 
 ## Plan
 
-| Date | Goal |
-|---|---|
-| Dec 8-9 | Check documents on about 10 contracts; test PDF text extraction; settle open decisions |
-| Dec 9-10 | MCP server and baseline; spending analyst plus verifier working end to end |
-| Dec 11 | Rules and document analysts, skills |
-| Dec 12 | Evaluation, guardrails, logging, error handling |
-| Dec 13 | README, demo path, recorded backup |
-| Dec 14 | Dry run and deep-dive practice; notify Aditi |
+| Date | Goal | Status |
+|---|---|---|
+| Dec 8 | Scaffold, agents, ingestion | Done |
+| Dec 9 | MCP server, spending analyst, verifier end to end | Done (one real question run) |
+| Dec 10 | Tracing, then rules analyst | Next |
+| Dec 11 | Document analyst, remaining skills | |
+| Dec 12 | Evaluation, token limits, error handling | |
+| Dec 13 | README, demo path, recorded backup | |
+| Dec 14 | Dry run and deep-dive practice; notify Aditi | |
 
-**If time runs short:** merge the rules analyst into the document analyst, then cut screening and Exclusions.
+**If time runs short:** merge the rules analyst into the document analyst, then cut Exclusions and vendor history.
 
-## Example finding so far (36C77624C0113)
+## Latest real run (36C77624C0113, OpenAI gpt-6-luna, 29s)
 
-- Obligations grew 21.3% within 24 months, through four change orders: about the 94th percentile of 457 peers originally $2M-$25M (supersedes the 83rd from the small test sample).
-- Six offers received.
-- SAM.gov award notice lists $8.22M total value; USAspending lists a $34.8M ceiling. Unexplained, to be checked.
+Three claims passed verification, all cited:
+- Obligation grew from $8,220,680 to $9,969,539.16 within 24 months (21.27%).
+- Among 246 peers with original obligation between half and twice this award's, median growth was 2.60% and 95.9% had less growth.
+- The comparison does not establish a reason for the growth.
+
+Not yet checked: six offers received; SAM.gov notice lists $8.22M total value while USAspending lists a $34.8M ceiling.
 
 ## Open decisions and risks
 
-- **Chat memory:** inside the deep agent, per conversation, saved in Postgres (in-memory for tests and quick runs), including rejections; summarized past a token limit set in `config/config.yaml`. The outer graph keeps evidence.
-- **Agent framework (decided):** LangGraph graph (orchestrator, verifier, report) with a Deep Agents orchestrator. Models set per role in `config/config.yaml` (Anthropic or OpenAI).
-- **PDF libraries:** `pypdf`, plus `pdfplumber` only if tables need it.
-- **Baseline fairness:** filter on original amount, compare at the same contract age (18 or 24 months), exclude the target.
-- **Documents:** availability and text quality are unknown.
-- **Thresholds:** percentile cutoffs and minimum peer count are placeholders to justify.
+- **Chat memory:** inside the deep agent, per conversation, in Postgres (in-memory for tests), summarized past a token limit set in config. The outer graph keeps evidence.
+- **Greetings and clarifications:** currently end as "No supported findings." A separate verified non-factual reply is undecided.
+- **Model behavior:** one question tried on one model. Run time varied (110s, then 29s) and is not traced yet.
+- **Number check limits:** it does not judge wording, and numbers written as words are not checked.
+- **Documents:** availability and text quality are unknown; downloading PDFs needs your approval.
+- **Thresholds:** peer band (half to double the original amount) and minimum peer count are placeholders to justify.
 - **Regulations:** check recent acquisition rule revisions before calling any rule current.
+- **Security:** no authentication on the API; ingestion runs inside the API process.
