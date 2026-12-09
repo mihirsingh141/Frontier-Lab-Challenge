@@ -42,13 +42,29 @@ postgres:
   readonly_password: "5dfa47ebe208fe01dc0bd6e51fb2afd2"
   password: "c0c4546fa35ed479cf438a41317e644d"
 
-# Rules search (OpenSearch)
-search:
+# Text to vectors, for semantic search. Providers: openai.
+embeddings:
+  provider: openai
+  model: text-embedding-3-small
+  dimensions: 1536
+
+# Keyword (BM25) search. Backends: opensearch.
+lexical_store:
+  backend: opensearch
+  host: 127.0.0.1  # Compose overrides this with OPENSEARCH_HOST
+  port: 9200
+  index: rules-lexical
+
+# Semantic search over embeddings. Backends: opensearch.
+vector_store:
+  backend: opensearch
   host: 127.0.0.1
   port: 9200
-  index: rules
-  embedding_model: text-embedding-3-small
-  embedding_dimensions: 1536
+  index: rules-vector
+  space_type: cosinesimil
+
+# How the two searches are blended, and how the rules index is built
+rules_search:
   keyword_weight: 0.4
   vector_weight: 0.6
   chunk_chars: 1500

@@ -52,16 +52,42 @@ class IngestionConfig(BaseModel):
     timeout_seconds: PositiveFloat = 30
 
 
-class SearchConfig(BaseModel):
-    """Rules search: OpenSearch holds keyword (BM25) and vector search in one index."""
+class EmbeddingsConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str = "openai"
+    model: str = "text-embedding-3-small"
+    dimensions: PositiveInt = 1536
+
+
+class LexicalStoreConfig(BaseModel):
+    """Keyword (BM25) search. Which fields apply depends on the backend."""
 
     model_config = ConfigDict(extra="forbid")
 
+    backend: str = "opensearch"
     host: str = "127.0.0.1"
     port: PositiveInt = 9200
-    index: str = "rules"
-    embedding_model: str = "text-embedding-3-small"
-    embedding_dimensions: PositiveInt = 1536
+    index: str = "rules-lexical"
+
+
+class VectorStoreConfig(BaseModel):
+    """Semantic (nearest-neighbour) search. Which fields apply depends on the backend."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    backend: str = "opensearch"
+    host: str = "127.0.0.1"
+    port: PositiveInt = 9200
+    index: str = "rules-vector"
+    space_type: str = "cosinesimil"  # how vector closeness is measured
+
+
+class RulesSearchConfig(BaseModel):
+    """How the two searches are blended, and how the rules index is built."""
+
+    model_config = ConfigDict(extra="forbid")
+
     # How much each side counts when the two scores are combined
     keyword_weight: PositiveFloat = 0.4
     vector_weight: PositiveFloat = 0.6
@@ -101,7 +127,10 @@ class AppConfig(BaseModel):
     postgres: PostgresConfig
     ingestion: IngestionConfig = IngestionConfig()
     tools: ToolsConfig = ToolsConfig()
-    search: SearchConfig = SearchConfig()
+    embeddings: EmbeddingsConfig = EmbeddingsConfig()
+    lexical_store: LexicalStoreConfig = LexicalStoreConfig()
+    vector_store: VectorStoreConfig = VectorStoreConfig()
+    rules_search: RulesSearchConfig = RulesSearchConfig()
 
 
 def load_app_config(path: Path = CONFIG_PATH) -> AppConfig:

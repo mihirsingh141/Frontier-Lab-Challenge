@@ -1,28 +1,19 @@
-"""Text to vectors. A base class so tests (and another provider) can replace OpenAI."""
-
-from abc import ABC, abstractmethod
-
 from langchain_openai import OpenAIEmbeddings
 
 from src.config import AppConfig, Settings
 from src.errors import ConfigError
+from src.utils.embeddings.base import BaseEmbedder, register_embedder
 
 
-class Embedder(ABC):
-    @abstractmethod
-    def embed_documents(self, texts: list[str]) -> list[list[float]]: ...
-
-    @abstractmethod
-    def embed_query(self, text: str) -> list[float]: ...
-
-
-class OpenAIEmbedder(Embedder):
+@register_embedder("openai")
+class OpenAIEmbedder(BaseEmbedder):
     def __init__(self, settings: Settings, config: AppConfig) -> None:
+        super().__init__(settings, config)
         if settings.openai_api_key is None:
-            raise ConfigError("OPENAI_API_KEY is not set (needed for rule embeddings).")
+            raise ConfigError("OPENAI_API_KEY is not set (needed for embeddings). Add it to .env.")
         self._model = OpenAIEmbeddings(
-            model=config.search.embedding_model,
-            dimensions=config.search.embedding_dimensions,
+            model=self.options.model,
+            dimensions=self.options.dimensions,
             api_key=settings.openai_api_key,
             timeout=60,
             max_retries=3,
