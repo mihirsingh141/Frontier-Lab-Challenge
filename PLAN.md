@@ -101,7 +101,7 @@ pyproject.toml, Dockerfile, docker-compose.yml
 | Peer baseline (Postgres, built) | Awards and transactions | `POST /ingestions`; every award tracked in `meta.ingest_awards`; failed awards retried in up to 3 extra rounds; published only if complete | New run each time |
 | Response cache (Postgres, built) | Single-award API responses | Filled on first lookup | Replaced after 24h |
 | Document index (planned, Postgres full-text search) | Text from SAM.gov PDFs in `data/documents/<contract_id>/` | Manual download, then an index script | Rerun; unchanged file hashes skipped |
-| Rules cache (planned) | FAR and VA rule sections | Filled on first request from eCFR | Keyed by section and date; warmed before the demo |
+| Rules cache (built, same Postgres cache) | FAR and VAAR sections and searches | Filled on first request from eCFR | Keyed by section and date; 24h; warm it before the demo |
 
 Skills are written by hand and versioned in git.
 
@@ -133,7 +133,7 @@ Skills are written by hand and versioned in git.
 |---|---|---|
 | Dec 8 | Scaffold, agents, ingestion | Done |
 | Dec 9 | MCP server, spending analyst, verifier end to end | Done (one real question run) |
-| Dec 10 | Tracing (a review question took 97s), then rules analyst | Next |
+| Dec 10 | Rules analyst (done); tracing (review questions take 95-110s) | Next: tracing, then document check |
 | Dec 11 | Document analyst, remaining skills | |
 | Dec 12 | Evaluation, token limits, error handling | |
 | Dec 13 | README, demo path, recorded backup | |
