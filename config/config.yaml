@@ -1,0 +1,42 @@
+# Which database implementation to use. Available: postgres.
+database_backend: postgres
+
+# Which model each agent uses. Providers: anthropic, openai.
+# API keys are NOT set here; they come from .env.
+orchestrator_provider: anthropic
+orchestrator_model: claude-sonnet-5-5
+
+child_agent_provider: anthropic
+child_agent_model: claude-haiku-5-5
+
+# Chat memory: past this many tokens (estimated), older history is replaced by a summary
+summarize_at_tokens: 60000
+keep_messages: 10
+
+# USAspending ingestion
+ingestion:
+  workers: 10
+  requests_per_second: 8  # shared by all workers
+  max_retries: 5  # per request, with backoff
+  award_retry_rounds: 3  # extra passes over awards that still failed
+  timeout_seconds: 30
+
+# MCP tools
+tools:
+  cache_ttl_hours: 24  # how long a fetched award is reused before refetching
+  sql_max_rows: 50
+  sql_timeout_seconds: 5
+  text_max_chars: 300  # longer free text from records is cut
+  max_transactions: 200
+
+# Local development database. This password is committed on purpose, so use it nowhere else.
+# docker-compose.yml repeats these values (it cannot read this file); a test keeps them equal.
+postgres:
+  host: 127.0.0.1  # Compose overrides this with POSTGRES_HOST
+  port: 5432
+  database: contract_review
+  user: contract_review
+  # Role the agents' SQL tool connects as. It can only read the `agent` schema.
+  readonly_user: agent_readonly
+  readonly_password: "5dfa47ebe208fe01dc0bd6e51fb2afd2"
+  password: "c0c4546fa35ed479cf438a41317e644d"
