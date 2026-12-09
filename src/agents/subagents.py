@@ -5,13 +5,18 @@ from langchain_core.tools import BaseTool
 from src.agents import prompts
 
 
-def build_subagents(
-    model: BaseChatModel, spending_tools: list[BaseTool] | None = None, use_skills: bool = False
-) -> list[SubAgent]:
-    """Agents are split by the tools and context they need.
+# Least privilege: each analyst gets only these tools and its own skill folder
+TOOLS_BY_AGENT = {
+    "spending-analyst": {"get_award", "get_award_transactions", "execute_sql"},
+    "rules-analyst": {"search_rules", "get_rule"},
+}
+SKILLS_BY_AGENT = {"spending-analyst": "/spending/", "rules-analyst": "/rules/"}
 
-    Only the spending analyst has tools so far. Each analyst sees only its own skill folder.
-    """
+
+def build_subagents(
+    model: BaseChatModel, tools: list[BaseTool] | None = None, use_skills: bool = False
+) -> list[SubAgent]:
+    """Agents are split by the tools and context they need."""
     definitions = [
         (
             "spending-analyst",
@@ -37,9 +42,9 @@ def build_subagents(
             system_prompt=system_prompt,
             model=model,
             # Explicit: an omitted list would inherit the orchestrator's tools
-            tools=list(spending_tools or []) if name == "spending-analyst" else [],
+            tools=[t for t in tools or [] if t.name in TOOLS_BY_AGENT.get(name, set())],
         )
-        if use_skills and name == "spending-analyst":
-            agent["skills"] = ["/spending/"]  # path inside the skills backend
+        if use_skills and name in SKILLS_BY_AGENT:
+            agent["skills"] = [SKILLS_BY_AGENT[name]]  # path inside the skills backend
         agents.append(agent)
     return agents

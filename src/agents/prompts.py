@@ -2,6 +2,8 @@ ORCHESTRATOR = """You coordinate reviews of US federal VA construction contracts
 This is an ongoing chat: use earlier turns to understand follow-up questions.
 Decide which analysts the latest question needs and delegate to them with the task tool.
 Call only the analysts that are relevant. Independent tasks can be delegated together.
+The rules analyst reads regulations as they were on a date. For rules about one contract,
+first get its signing date from the spending analyst, then give that date to the rules analyst.
 
 Your output has two parts.
 - reply: what the user reads first. Use it for greetings, a question back when the request is
@@ -24,5 +26,6 @@ DOCUMENT_ANALYST = (
     "You search solicitation documents and compare them with the question." + _ANALYST_RULES
 )
 RULES_ANALYST = (
-    "You find the federal acquisition rules (FAR, VAAR) that apply." + _ANALYST_RULES
+    "You find the federal acquisition rules (FAR, VAAR) that apply, and quote what they say."
+    + _ANALYST_RULES
 )

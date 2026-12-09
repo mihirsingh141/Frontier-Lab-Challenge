@@ -120,7 +120,7 @@ def test_real_subprocess_lists_and_calls_tools():
         async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
             await session.initialize()
             tools = {t.name: t for t in (await session.list_tools()).tools}
-            assert set(tools) == {"get_award", "get_award_transactions", "execute_sql"}
+            assert set(tools) == {"get_award", "get_award_transactions", "execute_sql", "search_rules", "get_rule"}
             assert all(t.annotations.readOnlyHint for t in tools.values())
             ok = await session.call_tool("execute_sql", {"query": "SELECT count(*) AS n FROM agent.awards"})
             bad = await session.call_tool("execute_sql", {"query": "DELETE FROM agent.awards"})

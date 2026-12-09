@@ -45,7 +45,7 @@ def test_toolbox_tools_record_evidence_through_one_subprocess():
         try:
             async with McpToolbox() as box:
                 tools = {t.name: t for t in box.tools}
-                assert set(tools) == {"get_award", "get_award_transactions", "execute_sql"}
+                assert set(tools) == {"get_award", "get_award_transactions", "execute_sql", "search_rules", "get_rule"}
                 await tools["execute_sql"].ainvoke({"query": "SELECT count(*) AS n FROM agent.awards"})
                 await tools["execute_sql"].ainvoke({"query": "DELETE FROM agent.awards"})
         finally:

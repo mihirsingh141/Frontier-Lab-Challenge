@@ -4,6 +4,7 @@ Why: the raw award JSON has hundreds of fields, most empty. Fewer fields means l
 context used and fewer things for the model to get wrong.
 """
 
+import re
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -13,6 +14,12 @@ def cut(value: object, limit: int) -> object:
     if isinstance(value, str) and len(value) > limit:
         return value[:limit] + "…"
     return value
+
+
+def clean_html(value: str | None) -> str:
+    """Search results mark matches with <strong>; some excerpts end inside a cut tag."""
+    text = re.sub(r"<[^>]*>?", "", value or "")
+    return " ".join(text.split())
 
 
 def jsonable(value: object, limit: int) -> object:

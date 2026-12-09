@@ -55,7 +55,7 @@ class DeepAgentOrchestrator(Orchestrator):
         summarize_at_tokens: int = 60_000,
         keep_messages: int = 10,
         remember: bool = True,
-        spending_tools: list[BaseTool] | None = None,
+        tools: list[BaseTool] | None = None,
         use_skills: bool = False,
     ) -> None:
         restrict_default_tools(registered_providers())
@@ -71,7 +71,7 @@ class DeepAgentOrchestrator(Orchestrator):
         self._agent = create_deep_agent(
             model=model,
             system_prompt=prompts.ORCHESTRATOR,
-            subagents=build_subagents(child_model, spending_tools, use_skills),
+            subagents=build_subagents(child_model, tools, use_skills),
             # Skills are read from disk through this backend. virtual_mode confines it to
             # the skills folder, and every write tool is excluded, so it is read-only.
             backend=FilesystemBackend(root_dir=SKILLS_DIR, virtual_mode=True) if use_skills else None,
