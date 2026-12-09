@@ -1,4 +1,4 @@
-"""The two OpenSearch stores and the blend, on scratch indices. Needs TEST_OPENSEARCH=1."""
+"""The two OpenSearch stores and the rank fusion, on scratch indices. Needs TEST_OPENSEARCH=1."""
 
 import os
 

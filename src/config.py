@@ -88,9 +88,8 @@ class RulesSearchConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # How much each side counts when the two scores are combined
-    keyword_weight: PositiveFloat = 0.4
-    vector_weight: PositiveFloat = 0.6
+    # Reciprocal rank fusion constant: larger values make the rank gap between 1st and 5th matter less
+    rrf_k: PositiveInt = 60
     chunk_chars: PositiveInt = 1500  # long sections are split so matches stay precise
     # eCFR takes seconds per request, so parts are fetched in parallel, but it answers
     # 429 (too many requests) when pushed: 8 workers at 4 requests/second was too much

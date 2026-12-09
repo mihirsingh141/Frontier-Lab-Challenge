@@ -5,7 +5,7 @@ from src.config import ToolsConfig
 from src.mcp_server.award_service import AwardService  # noqa: F401  (shared cache still imports)
 from src.mcp_server.errors import ToolInputError
 from src.mcp_server.rules_service import RulesService
-from src.rules.index import HybridRuleIndex, RuleChunk, RuleHit, RuleIndex, blend
+from src.rules.index import HybridRuleIndex, RuleChunk, RuleHit, RuleIndex, reciprocal_rank_fusion
 from src.rules.indexer import RuleIndexer
 from src.rules.parsing import chunk_text, sections_in_part
 from src.rules.source import RuleSource
@@ -250,19 +250,19 @@ def test_each_analyst_gets_only_its_own_tools():
     assert agents["rules-analyst"]["skills"] == ["/rules/"]
 
 
-def test_blend_rescales_each_list_and_weights_them():
-    keyword = [store_hit("a", 10.0), store_hit("b", 2.0)]      # raw scores far larger than the vector ones
+def test_rrf_scores_by_position_and_ignores_raw_scores():
+    keyword = [store_hit("a", 900.0), store_hit("b", 2.0)]   # raw scores on very different scales
     vector = [store_hit("b", 0.9), store_hit("c", 0.5)]
-    ranked = {h.id: round(score, 2) for h, score in blend(keyword, vector, 0.4, 0.6)}
-    # a: top of keyword only = 0.4; b: bottom of keyword (0) + top of vector (0.6); c: bottom of vector = 0
-    assert ranked == {"a#0": 0.4, "b#0": 0.6, "c#0": 0.0}
-    assert [h.id for h, _ in blend(keyword, vector, 0.4, 0.6)][:2] == ["b#0", "a#0"]
+    ranked = {h.id: round(score, 5) for h, score in reciprocal_rank_fusion([keyword, vector], k=60)}
+    assert ranked == {"a#0": round(1 / 61, 5), "b#0": round(1 / 62 + 1 / 61, 5), "c#0": round(1 / 62, 5)}
+    # b is ranked by both lists, so it beats a, which only one list loves
+    assert [h.id for h, _ in reciprocal_rank_fusion([keyword, vector], k=60)] == ["b#0", "a#0", "c#0"]
 
 
-def test_blend_handles_empty_lists_and_equal_scores():
-    assert blend([], [], 0.4, 0.6) == []
-    only = blend([store_hit("a", 3.0), store_hit("b", 3.0)], [], 0.4, 0.6)
-    assert [score for _, score in only] == [0.4, 0.4]  # equal scores do not divide by zero: full credit from that side
+def test_rrf_handles_empty_lists_and_single_lists():
+    assert reciprocal_rank_fusion([[], []], k=60) == []
+    only = reciprocal_rank_fusion([[store_hit("a", 3.0), store_hit("b", 3.0)], []], k=60)
+    assert [h.id for h, _ in only] == ["a#0", "b#0"]  # equal raw scores: the list's own order decides
 
 
 def test_hybrid_index_filters_both_stores_and_returns_one_hit_per_section():

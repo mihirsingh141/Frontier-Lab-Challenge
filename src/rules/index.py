@@ -1,6 +1,6 @@
-"""Rule search: a keyword store and a vector store, blended here.
+"""Rule search: a keyword store and a vector store, combined here with reciprocal rank fusion.
 
-Each store only knows its own kind of search and can be swapped through config. The blend
+Each store only knows its own kind of search and can be swapped through config. The fusion
 lives in this file, so it is the same whichever backends are chosen.
 """
 
@@ -62,25 +62,20 @@ class RuleIndex(ABC):
         """Rulebooks present in the index, e.g. FAR, VAAR, DFARS."""
 
 
-def blend(keyword: list[StoreHit], vector: list[StoreHit], keyword_weight: float, vector_weight: float) -> list[tuple[StoreHit, float]]:
-    """Weighted blend of two ranked lists whose raw scores are not comparable.
+def reciprocal_rank_fusion(ranked_lists: list[list[StoreHit]], k: int) -> list[tuple[StoreHit, float]]:
+    """Combine ranked lists by position only: a result scores 1 / (k + rank) in each list it
+    appears in (rank 1 = best), and the scores add up.
 
-    Each list's scores are rescaled to 0..1 (best = 1, worst = 0), then combined with the
-    weights; a result missing from one list gets 0 from it. This is the same idea as
-    OpenSearch's min-max normalization with an arithmetic mean.
+    Raw scores are ignored on purpose: BM25 and vector similarity are on different scales,
+    and a result that both lists rank well beats one that only a single list loves. No weights.
     """
-    total = keyword_weight + vector_weight
-    scored: dict[str, float] = {}
+    scores: dict[str, float] = {}
     hits: dict[str, StoreHit] = {}
-    for results, weight in ((keyword, keyword_weight / total), (vector, vector_weight / total)):
-        if not results:
-            continue
-        low, high = min(h.score for h in results), max(h.score for h in results)
-        for hit in results:
-            scaled = (hit.score - low) / (high - low) if high > low else 1.0
-            scored[hit.id] = scored.get(hit.id, 0.0) + weight * scaled
+    for results in ranked_lists:
+        for rank, hit in enumerate(results, start=1):
+            scores[hit.id] = scores.get(hit.id, 0.0) + 1.0 / (k + rank)
             hits.setdefault(hit.id, hit)
-    return sorted(((hits[i], s) for i, s in scored.items()), key=lambda pair: pair[1], reverse=True)
+    return sorted(((hits[i], s) for i, s in scores.items()), key=lambda pair: pair[1], reverse=True)
 
 
 class HybridRuleIndex(RuleIndex):
@@ -127,7 +122,7 @@ class HybridRuleIndex(RuleIndex):
             self._vector.search(self._embedder.embed_query(query), fetch, filters)
             if mode in ("hybrid", "vector") else []
         )
-        ranked = blend(keyword, vector, self._options.keyword_weight, self._options.vector_weight)
+        ranked = reciprocal_rank_fusion([keyword, vector], self._options.rrf_k)
         hits, seen = [], set()
         for hit, score in ranked:
             section = hit.metadata["section"]
