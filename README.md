@@ -1,0 +1,83 @@
+# Contract Review Assistant
+
+Flags VA construction contracts that deserve attention and assembles a cited review packet.
+It does not detect fraud or make decisions. See [PLAN.md](PLAN.md).
+
+**Status:** agent scaffold. There are no data tools yet, so reviews return "No supported findings."
+
+`POST /reviews` is one chat turn. Send back the returned `conversation_id` to continue.
+History is held in memory by default; set `CHECKPOINTER=postgres` to keep it across restarts.
+
+## Build the peer baseline
+
+Needs Postgres running and the API started. The default scope is VA construction contracts first awarded
+in fiscal years 2022-2024; it took about 6 minutes for 1,319 awards.
+
+```bash
+curl -X POST http://127.0.0.1:8000/ingestions -H 'Content-Type: application/json' -d '{}'
+```
+
+Check progress with `GET /ingestions/{run_id}`; it lists failed awards with the step and error.
+Awards that fail are retried automatically in up to 3 extra passes (`award_retry_rounds`). If some still fail, the run is not published; fix the cause and `POST /ingestions/{run_id}/resume`.
+The MCP server (`uv run python -m src.mcp_server`) exposes `get_award`, `get_award_transactions` and `execute_sql` over stdio; the agent will launch it as a subprocess. The SQL tool connects as a read-only role that sees only the `agent` schema.
+To run the database tests: `TEST_POSTGRES=1 uv run pytest`.
+Scope fields: `dataset`, `agency`, `naics_codes`, `award_type_codes`, `start_date`, `end_date`, `max_awards`.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `app/` | FastAPI service: `models/`, `routers/` (one router per file), `main.py` |
+| `ui/` | Streamlit frontend |
+| `src/` | Core logic: `agents/`, `mcp_server/`, `ingest/`, `skills/` |
+| `tests/` | Tests |
+| `config/` | `config.yaml`: model provider and name per agent |
+| `data/` | Local database and documents (not committed) |
+
+## Run
+
+Needs Python 3.11+ and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync --all-extras
+cp .env.example .env
+```
+
+Add the API key for each provider named in `config/config.yaml` to `.env`.
+The database password in `config/config.yaml` is for local development only.
+
+API (docs at http://127.0.0.1:8000/docs):
+
+```bash
+uv run python -m app.main
+```
+
+UI, in a second terminal:
+
+```bash
+uv run streamlit run ui/streamlit_app.py
+```
+
+Tests:
+
+```bash
+uv run pytest
+```
+
+API and Postgres in Docker. Database settings are in `config/config.yaml`, repeated in `docker-compose.yml`:
+
+```bash
+docker compose up --build
+```
+
+To run the API outside Docker against that database, set `CHECKPOINTER=postgres` in `.env` and start only the database:
+
+```bash
+docker compose up -d postgres
+```
+
+Database test (needs the above running):
+
+```bash
+TEST_POSTGRES=1 uv run pytest tests/test_checkpointer.py
+```
