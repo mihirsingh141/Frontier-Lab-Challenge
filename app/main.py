@@ -1,0 +1,40 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import uvicorn
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from app.routers import health, ingestion, reviews
+from src.config import load_app_config, settings
+from src.errors import ConfigError
+from src.utils.checkpointer import create_checkpointer_provider
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    # Database connections are opened once and closed on shutdown
+    provider = create_checkpointer_provider(settings, load_app_config())
+    async with provider.open() as checkpointer:
+        app.state.checkpointer = checkpointer
+        yield
+
+
+app = FastAPI(title="Contract Review Assistant", lifespan=lifespan)
+app.include_router(health.router)
+app.include_router(reviews.router)
+app.include_router(ingestion.router)
+
+
+@app.exception_handler(ConfigError)
+def config_error(_: Request, error: ConfigError) -> JSONResponse:
+    # These messages are written to be safe to show, e.g. "OPENAI_API_KEY is not set"
+    return JSONResponse(status_code=503, content={"detail": str(error)})
+
+
+def main() -> None:
+    uvicorn.run(app, host=settings.api_host, port=settings.api_port)
+
+
+if __name__ == "__main__":
+    main()

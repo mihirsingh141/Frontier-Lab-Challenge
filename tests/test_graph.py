@@ -1,0 +1,87 @@
+import asyncio
+
+import pytest
+
+from src.agents.graph import build_review_graph
+from src.agents.orchestrator import Orchestrator
+from src.agents.verifier import CitationVerifier
+from src.models import Citation, Finding, InvestigationResult
+from src.review_service import ReviewService
+from src.utils.checkpointer.memory_checkpointer import build_memory_saver
+
+
+def finding(claim: str, record_id: str) -> Finding:
+    return Finding(claim=claim, citations=[Citation(source="test", record_id=record_id)])
+
+
+class FakeOrchestrator(Orchestrator):
+    def __init__(self) -> None:
+        self.calls = []
+
+    async def investigate(self, question, rejected):
+        self.calls.append(rejected)
+        return InvestigationResult(
+            findings=[finding("supported", "r1"), finding("made up", "missing")],
+            evidence={"r1": "record text"},
+        )
+
+
+def test_unsupported_claim_is_dropped_after_one_retry():
+    orchestrator = FakeOrchestrator()
+    service = ReviewService(build_review_graph(orchestrator, CitationVerifier(), build_memory_saver()))
+
+    result = asyncio.run(service.review("question", "c1"))
+
+    assert len(orchestrator.calls) == 2  # one retry, then stop
+    assert orchestrator.calls[1][0].finding.claim == "made up"
+    assert [f.claim for f in result.findings] == ["supported"]  # no duplicate on retry
+    assert "made up" not in result.answer
+    assert len(result.rejected) == 1
+
+
+class RecordingOrchestrator(Orchestrator):
+    """Retrieves r1 on its first call only, and records what it was sent."""
+
+    def __init__(self) -> None:
+        self.seen = []  # (question, rejected claims) per call
+
+    async def investigate(self, question, rejected):
+        self.seen.append((question, [r.finding.claim for r in rejected]))
+        evidence = {"r1": "record text"} if len(self.seen) == 1 else {}
+        claims = [finding(f"claim {len(self.seen)}", "r1"), finding("bad", "missing")]
+        return InvestigationResult(findings=claims, evidence=evidence)
+
+
+def chat():
+    orchestrator = RecordingOrchestrator()
+    graph = build_review_graph(orchestrator, CitationVerifier(), build_memory_saver())
+    service = ReviewService(graph)
+    return orchestrator, lambda q, c="c1": asyncio.run(service.review(q, c))
+
+
+def test_agent_hears_about_rejections_including_the_last_ones():
+    orchestrator, ask = chat()
+    ask("first")
+    ask("second")
+
+    assert orchestrator.seen[0] == ("first", [])
+    assert orchestrator.seen[1] == (None, ["bad"])  # retry
+    assert orchestrator.seen[2] == ("second", ["bad"])  # the retry's rejection, next turn
+
+
+def test_follow_up_can_cite_earlier_evidence():
+    _, ask = chat()
+    ask("first")
+    second = ask("second")
+
+    # r1 was fetched in turn one; turn one's claims are not repeated
+    assert [f.claim for f in second.findings] == ["claim 3", "claim 4"]
+
+
+def test_conversations_are_isolated():
+    orchestrator, ask = chat()
+    ask("first", "alice")
+    other = ask("second", "bob")
+
+    assert orchestrator.seen[2] == ("second", [])
+    assert other.findings == []  # bob cannot cite alice's evidence

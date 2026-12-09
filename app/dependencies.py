@@ -1,0 +1,22 @@
+from functools import lru_cache
+
+from fastapi import Request
+
+from src.config import load_app_config, settings
+from src.ingest.service import IngestService
+from src.ingest.wiring import build_ingest_service
+from src.review_service import ReviewService, build_review_service
+
+
+def get_review_service(request: Request) -> ReviewService:
+    # Built once, on first request, so a missing model key doesn't stop the API starting.
+    # The checkpointer was opened at startup and lives as long as the app.
+    state = request.app.state
+    if not hasattr(state, "review_service"):
+        state.review_service = build_review_service(state.checkpointer)
+    return state.review_service
+
+
+@lru_cache  # one HTTP client and rate limiter for the whole process
+def get_ingest_service() -> IngestService:
+    return build_ingest_service(settings, load_app_config())
