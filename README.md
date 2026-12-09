@@ -47,6 +47,8 @@ cp .env.example .env
 Add the API key for each provider named in `config/config.yaml` to `.env`.
 The database password in `config/config.yaml` is for local development only.
 
+Both at once: `make api-ui`.
+
 API (docs at http://127.0.0.1:8000/docs):
 
 ```bash

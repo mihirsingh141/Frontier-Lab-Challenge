@@ -1,5 +1,5 @@
-# Usage: make api (terminal 1), make ui (terminal 2)
-.PHONY: api ui
+# Usage: make api-ui (both), or make api and make ui in two terminals
+.PHONY: api ui api-ui
 
 # Starts the database if it is not running (the API and its MCP tools need it), then the API
 api:
@@ -8,3 +8,7 @@ api:
 
 ui:
 	uv run --extra ui streamlit run ui/streamlit_app.py
+
+# Both at once; Ctrl-C stops both
+api-ui:
+	$(MAKE) -j2 api ui
