@@ -10,7 +10,7 @@ This assistant flags which awards deserve attention and assembles a cited review
 
 - **User (assumption):** an analyst on an agency's acquisition oversight team.
 - **Expected impact:** less time gathering evidence, more consistent reviews. To measure: time one review by hand and compare.
-- **Scope:** VA construction contracts (NAICS 236220).
+- **Scope:** VA construction contracts (NAICS 236220). Later, if time permits: other VA contract types, then VA grants and loans. Title 2 (grants) and Title 41 stay out of the rules index until then.
 
 ## Example queries
 
@@ -49,7 +49,7 @@ FastAPI  ->  review graph:  Orchestrator  ->  Verifier (code)  ->  Report
 | `get_award_transactions` | USAspending API, same cache | Built |
 | `execute_sql` | Postgres, role `agent_readonly`: SELECT on the `agent` views only, read-only sessions, 5s timeout, 50-row cap | Built |
 | `get_vendor_history` | USAspending API | Planned |
-| `search_rules`, `get_rule` | eCFR by date (FAR and VAAR); only `get_rule` text can be cited | Built |
+| `search_rules`, `get_rule` | `search_rules`: hybrid keyword + semantic search over all of Title 48 (OpenSearch). `get_rule`: exact text from eCFR as of a date. Only `get_rule` text can be cited. | Built |
 | `search_documents`, `get_passage` | Document index | Planned |
 
 Safety of `execute_sql` rests on the database role, not on checking the query text.
@@ -91,7 +91,7 @@ pyproject.toml, Dockerfile, docker-compose.yml
 | USAspending API (no key) | Awards, transactions | Built: ingestion of 1,319 VA construction awards (FY2022-2024) and live lookup |
 | Postgres baseline | Peer comparison through `execute_sql` | Built |
 | SAM.gov | Solicitation, scope, Q&A, bids; saved in advance | Listings seen for one contract; no files opened or downloaded yet |
-| eCFR Title 48 (no key) | Rules as of the signing date | Built: live lookup, cached 24h |
+| eCFR Title 48 (no key) | Acquisition rules: FAR and agency supplements. Rate-limits at about 4 parallel requests (no documented limit found) | Built: indexed for search; live lookup for exact text, cached 24h |
 | SAM.gov Exclusions | Barred vendors | Stretch goal, untested |
 
 ## Knowledge bases
@@ -101,7 +101,8 @@ pyproject.toml, Dockerfile, docker-compose.yml
 | Peer baseline (Postgres, built) | Awards and transactions | `POST /ingestions`; every award tracked in `meta.ingest_awards`; failed awards retried in up to 3 extra rounds; published only if complete | New run each time |
 | Response cache (Postgres, built) | Single-award API responses | Filled on first lookup | Replaced after 24h |
 | Document index (planned, Postgres full-text search) | Text from SAM.gov PDFs in `data/documents/<contract_id>/` | Manual download, then an index script | Rerun; unchanged file hashes skipped |
-| Rules cache (built, same Postgres cache) | FAR and VAAR sections and searches | Filled on first request from eCFR | Keyed by section and date; 24h; warm it before the demo |
+| Rules index (OpenSearch, built) | All of Title 48: FAR plus 26 agency supplements, 17,941 chunks of about 1,500 characters, current text | `make index-rules` (about 30 minutes; OpenAI embeddings) | Rerun to refresh; the old index keeps serving until the new one is complete |
+| Rules cache (built, Postgres) | `get_rule` text by section and date | Filled on first request from eCFR | 24h; warm it before the demo |
 
 Skills are written by hand and versioned in git.
 

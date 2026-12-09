@@ -40,12 +40,15 @@ def parse_section(element: ET.Element, default_rulebook: str = "") -> ParsedSect
     paragraphs: list[str] = []
     for child in element:
         _collect(child, paragraphs)
-    citation = f"{default_rulebook} {number}".strip()
+    # Some agencies' sections carry no short name ("FAR", "VAAR"): label them OTHER
+    # and cite them in full, so they can still be found and cited
+    citation, rulebook = f"48 CFR {number}", default_rulebook or "OTHER"
     try:
-        citation = json.loads(element.get("hierarchy_metadata", "{}")).get("alternate_reference") or citation
+        short = json.loads(element.get("hierarchy_metadata", "{}")).get("alternate_reference")
     except ValueError:
-        pass
-    rulebook = citation.split()[0] if " " in citation else default_rulebook
+        short = None
+    if short and " " in short:
+        citation, rulebook = short, short.split()[0]
     return ParsedSection(number, rulebook, citation, heading, "\n".join(paragraphs))
 
 
