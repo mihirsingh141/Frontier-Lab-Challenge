@@ -1,0 +1,52 @@
+services:
+  api:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+      # Inside Compose the database is reached by its service name
+      CHECKPOINTER: postgres
+      POSTGRES_HOST: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      # Bound to localhost: the API has no authentication
+      - "127.0.0.1:8000:8000"
+    volumes:
+      # Baseline database and documents live outside the image
+      - ./data:/srv/data
+      # Change models without rebuilding the image
+      - ./config:/srv/config:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      # Keep equal to the postgres section of config/config.yaml
+      POSTGRES_DB: contract_review
+      POSTGRES_USER: contract_review
+      POSTGRES_PASSWORD: "c0c4546fa35ed479cf438a41317e644d"
+    ports:
+      # Localhost only, so the API can also be run outside Docker against it
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Named volume: history survives container restarts and rebuilds
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U contract_review -d contract_review"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
