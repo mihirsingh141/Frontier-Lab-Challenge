@@ -17,8 +17,8 @@ from src.mcp_server.services.award_service import AwardService
 from src.mcp_server.errors import ToolInputError
 from src.mcp_server.services.rules_service import RulesService
 from src.mcp_server.services.sql_service import SqlService
-from src.rules.index import HybridRuleIndex
-from src.rules.source import EcfrSource
+from src.ingest.rules.index import HybridRuleIndex
+from src.ingest.rules.source import EcfrSource
 from src.utils.embeddings import create_embedder
 from src.utils.http.json_client import ApiError, JsonApiClient
 from src.utils.http.rate_limiter import RateLimiter

@@ -5,7 +5,7 @@ import os
 import pytest
 
 from src.config import RulesSearchConfig, Settings, load_app_config
-from src.rules.index import HybridRuleIndex, RuleChunk
+from src.ingest.rules.index import HybridRuleIndex, RuleChunk
 from src.utils.store.lexical_store import create_lexical_store
 from src.utils.store.vector_store import create_vector_store
 from src.config import AppConfig

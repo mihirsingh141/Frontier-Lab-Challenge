@@ -5,10 +5,10 @@ from src.config import ToolsConfig
 from src.mcp_server.services.award_service import AwardService  # noqa: F401  (shared cache still imports)
 from src.mcp_server.errors import ToolInputError
 from src.mcp_server.services.rules_service import RulesService
-from src.rules.index import HybridRuleIndex, RuleChunk, RuleHit, RuleIndex, reciprocal_rank_fusion
-from src.rules.indexer import RuleIndexer
-from src.rules.parsing import chunk_text, sections_in_part
-from src.rules.source import RuleSource
+from src.ingest.rules.index import HybridRuleIndex, RuleChunk, RuleHit, RuleIndex, reciprocal_rank_fusion
+from src.ingest.rules.indexer import RuleIndexer
+from src.ingest.rules.parsing import chunk_text, sections_in_part
+from src.ingest.rules.source import RuleSource
 from src.config import RulesSearchConfig
 from src.utils.embeddings import BaseEmbedder
 from src.utils.store.lexical_store import BaseLexicalStore

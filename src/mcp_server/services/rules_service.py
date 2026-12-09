@@ -10,9 +10,9 @@ from src.config import ToolsConfig
 from src.mcp_server.cached import ReadThroughCache
 from src.mcp_server.errors import ToolInputError
 from src.mcp_server.shaping import clean_html, cut
-from src.rules.index import RuleHit, RuleIndex
-from src.rules.parsing import ParsedSection, parse_section
-from src.rules.source import RuleSource
+from src.ingest.rules.index import RuleHit, RuleIndex
+from src.ingest.rules.parsing import ParsedSection, parse_section
+from src.ingest.rules.source import RuleSource
 from src.utils.http.json_client import ApiError
 from src.utils.repository import CacheRepository
 

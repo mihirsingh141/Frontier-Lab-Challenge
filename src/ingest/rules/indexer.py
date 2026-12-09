@@ -6,9 +6,9 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 
 from src.config import RulesSearchConfig
-from src.rules.index import RuleChunk, RuleIndex
-from src.rules.parsing import chunk_text, sections_in_part
-from src.rules.source import RuleSource
+from src.ingest.rules.index import RuleChunk, RuleIndex
+from src.ingest.rules.parsing import chunk_text, sections_in_part
+from src.ingest.rules.source import RuleSource
 from src.utils.embeddings import BaseEmbedder
 
 logger = logging.getLogger(__name__)

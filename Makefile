@@ -16,4 +16,4 @@ api-ui:
 # Rebuild the rules search index from eCFR (several minutes, uses OpenAI embeddings)
 index-rules:
 	docker compose up -d --wait opensearch
-	uv run python -m src.rules.build_index
+	uv run python -m src.ingest.rules.build_index
