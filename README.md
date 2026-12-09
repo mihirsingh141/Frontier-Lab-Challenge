@@ -19,6 +19,7 @@ curl -X POST http://127.0.0.1:8000/ingestions -H 'Content-Type: application/json
 
 Check progress with `GET /ingestions/{run_id}`; it lists failed awards with the step and error.
 Awards that fail are retried automatically in up to 3 extra passes (`award_retry_rounds`). If some still fail, the run is not published; fix the cause and `POST /ingestions/{run_id}/resume`.
+The API starts the MCP server itself as a subprocess and gives its tools to the spending analyst; every tool result is recorded as evidence and each claim is checked against it (cited records exist; every number appears in them).
 The MCP server (`uv run python -m src.mcp_server`) exposes `get_award`, `get_award_transactions` and `execute_sql` over stdio; the agent will launch it as a subprocess. The SQL tool connects as a read-only role that sees only the `agent` schema.
 To run the database tests: `TEST_POSTGRES=1 uv run pytest`.
 Scope fields: `dataset`, `agency`, `naics_codes`, `award_type_codes`, `start_date`, `end_date`, `max_awards`.

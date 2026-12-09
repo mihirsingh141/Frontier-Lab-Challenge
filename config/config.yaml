@@ -3,11 +3,11 @@ database_backend: postgres
 
 # Which model each agent uses. Providers: anthropic, openai.
 # API keys are NOT set here; they come from .env.
-orchestrator_provider: anthropic
-orchestrator_model: claude-sonnet-5-5
+orchestrator_provider: openai
+orchestrator_model: gpt-6-luna
 
-child_agent_provider: anthropic
-child_agent_model: claude-haiku-5-5
+child_agent_provider: openai
+child_agent_model: gpt-6-luna
 
 # Chat memory: past this many tokens (estimated), older history is replaced by a summary
 summarize_at_tokens: 60000

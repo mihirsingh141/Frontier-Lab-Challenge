@@ -31,5 +31,10 @@
 | 2026-12-09 | One generic `execute_sql` tool instead of `compare_to_baseline`/`screen_awards` | Fixed analysis tools | Agent can ask any question; safety comes from the `agent_readonly` role (SELECT on `agent` views only, read-only sessions, 5s timeout, 50-row cap), not from parsing SQL |
 | 2026-12-09 | MCP server runs as a stdio subprocess (`python -m src.mcp_server`); tools: `get_award`, `get_award_transactions`, `execute_sql` | Separate HTTP service | Simplest to demo; each agent session starts its own server |
 | 2026-12-09 | Live lookups use a read-through cache (`cache.api_responses`, 24h TTL, stale copy served if API is down, labelled `stale`) | Always live; write into baseline | Fewer API calls; baseline stays untouched |
+| 2026-12-09 | Agents get MCP tools through one long-lived stdio session (`McpToolbox`, opened in the API lifespan); only spending-analyst has them | Session per call (restarts the server every call); tools on the orchestrator | Fast calls, least privilege; the server subprocess lives and dies with the API |
+| 2026-12-09 | Evidence recorded by an MCP tool interceptor into a per-run `EvidenceRecorder` (ContextVar) | Trust the model to report what it saw | The agent cannot alter what is recorded; the verifier checks claims against stored results |
+| 2026-12-09 | `FigureVerifier`: every number in a claim must appear in the cited records (rounding allowed, ratio-to-percent allowed); no query re-execution | Re-run SQL; LLM judge | Tool results are deterministic, so stored copies are the truth; derived numbers must be computed in SQL. Does not check wording or numbers written as words |
+| 2026-12-09 | Schema and procedure live in the `cost-growth-review` skill, not an MCP resource | MCP resource for the schema | Schema is only useful with the procedure around it; skill loads on demand from `src/skills/` through a read-only filesystem backend |
+| 2026-12-09 | First real run on OpenAI `gpt-6-luna` (model exists for this key) | Anthropic | Key available now; provider is a config switch |
 
 **Proposed, not yet confirmed:** read-through API cache kept separate from the peer baseline.
