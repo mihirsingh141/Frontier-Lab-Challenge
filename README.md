@@ -50,14 +50,16 @@ The database password in `config/config.yaml` is for local development only.
 API (docs at http://127.0.0.1:8000/docs):
 
 ```bash
-uv run python -m app.main
+make api
 ```
 
 UI, in a second terminal:
 
 ```bash
-uv run streamlit run ui/streamlit_app.py
+make ui
 ```
+
+`make api` also starts the Postgres container if it is not running.
 
 Tests:
 
