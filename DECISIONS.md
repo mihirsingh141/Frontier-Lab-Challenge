@@ -37,5 +37,7 @@
 | 2026-12-09 | Schema and procedure live in the `cost-growth-review` skill, not an MCP resource | MCP resource for the schema | Schema is only useful with the procedure around it; skill loads on demand from `src/skills/` through a read-only filesystem backend |
 | 2026-12-09 | First real run on OpenAI `gpt-6-luna` (model exists for this key) | Anthropic | Key available now; provider is a config switch |
 | 2026-12-09 | Orchestrator returns `reply` (chat text) plus `findings`; report = checked reply, then verified claims | Separate writer node after the verifier | No extra model call and no second place where numbers can change; a reply figure must appear in a verified claim's records, else the reply is dropped |
+| 2026-12-09 | Rules from the eCFR API (title 48, chapters FAR=1 and VAAR=8), read as of the contract's signing date; tools `search_rules` (not citable) and `get_rule` (citable, record_id `ecfr:<section>:<date>`) | Pre-download all rules into a database; one combined search | Always current and exact for the date; no ingestion to maintain. Needs the API (cached 24h, stale fallback). Search is for discovery only so the verifier only ever sees text that was read |
+| 2026-12-09 | Each analyst gets only its own tools (map in `subagents.py`); orchestrator gets the signing date from the spending analyst before delegating rule questions | One shared tool list | Least privilege; the rules analyst cannot look up awards, so dates must be handed over |
 
 **Proposed, not yet confirmed:** read-through API cache kept separate from the peer baseline.

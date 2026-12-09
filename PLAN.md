@@ -29,7 +29,7 @@ FastAPI  ->  review graph:  Orchestrator  ->  Verifier (code)  ->  Report
                                  |                 ^ one retry with the reasons
                                  |-- Spending analyst   (built)
                                  |-- Document analyst   (no tools yet)
-                                 |-- Rules analyst      (no tools yet)
+                                 |-- Rules analyst      (built)
                                  v
                   MCP server (stdio subprocess, read-only tools)
                                  |
@@ -49,7 +49,7 @@ FastAPI  ->  review graph:  Orchestrator  ->  Verifier (code)  ->  Report
 | `get_award_transactions` | USAspending API, same cache | Built |
 | `execute_sql` | Postgres, role `agent_readonly`: SELECT on the `agent` views only, read-only sessions, 5s timeout, 50-row cap | Built |
 | `get_vendor_history` | USAspending API | Planned |
-| `search_rules`, `get_rule` | eCFR by date | Planned |
+| `search_rules`, `get_rule` | eCFR by date (FAR and VAAR); only `get_rule` text can be cited | Built |
 | `search_documents`, `get_passage` | Document index | Planned |
 
 Safety of `execute_sql` rests on the database role, not on checking the query text.
@@ -61,7 +61,7 @@ Safety of `execute_sql` rests on the database role, not on checking the query te
 | `cost-growth-review` (includes the baseline schema) | Spending analyst | Built |
 | `competition-review` | Spending analyst | Planned |
 | `scope-comparison` | Document analyst | Planned |
-| `rule-lookup` | Rules analyst | Planned |
+| `rule-lookup` | Rules analyst | Built |
 | `citation-and-wording` | Verifier, orchestrator | Planned |
 
 ## Repository layout
@@ -91,7 +91,7 @@ pyproject.toml, Dockerfile, docker-compose.yml
 | USAspending API (no key) | Awards, transactions | Built: ingestion of 1,319 VA construction awards (FY2022-2024) and live lookup |
 | Postgres baseline | Peer comparison through `execute_sql` | Built |
 | SAM.gov | Solicitation, scope, Q&A, bids; saved in advance | Listings seen for one contract; no files opened or downloaded yet |
-| eCFR Title 48 (no key) | Rules as of the signing date | Tested; needs compression enabled |
+| eCFR Title 48 (no key) | Rules as of the signing date | Built: live lookup, cached 24h |
 | SAM.gov Exclusions | Barred vendors | Stretch goal, untested |
 
 ## Knowledge bases

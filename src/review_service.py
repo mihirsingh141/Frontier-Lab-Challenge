@@ -33,7 +33,7 @@ def build_review_service(
     child = create_chat_model(config.child_agent_provider, config.child_agent_model, settings)
     orchestrator = DeepAgentOrchestrator(
         model, child, config.summarize_at_tokens, config.keep_messages,
-        spending_tools=tools, use_skills=True,
+        tools=tools, use_skills=True,
     )
     verifier = CompositeVerifier([CitationVerifier(), FigureVerifier()])
     graph = build_review_graph(orchestrator, verifier, checkpointer)
