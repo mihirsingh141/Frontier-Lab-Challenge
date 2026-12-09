@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from src.config import AppConfig, Settings
 from src.errors import ConfigError
-from src.ingest.models import AwardResult, IngestRun, IngestScope
+from src.ingest.awards.models import AwardResult, IngestRun, IngestScope
 
 
 class RunInProgress(Exception):

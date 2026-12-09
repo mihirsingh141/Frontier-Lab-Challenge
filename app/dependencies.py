@@ -3,8 +3,8 @@ from functools import lru_cache
 from fastapi import Request
 
 from src.config import load_app_config, settings
-from src.ingest.service import IngestService
-from src.ingest.wiring import build_ingest_service
+from src.ingest.awards.service import IngestService
+from src.ingest.awards.wiring import build_ingest_service
 from src.review_service import ReviewService, build_review_service
 
 

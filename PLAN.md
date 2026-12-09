@@ -72,7 +72,8 @@ ui/                   Streamlit demo frontend (calls the API over HTTP)
 src/
   agents/             orchestrator, subagents, verifier, graph, evidence, MCP client
   mcp_server/         tools and their services
-  ingest/             USAspending ingestion (search, fetch, retry rounds); ingest/rules/ builds the rules search index from eCFR
+  ingest/awards/      USAspending ingestion (search, fetch, retry rounds)
+  ingest/rules/       builds the rules search index from eCFR
   skills/             SKILL.md files, one folder per analyst
   utils/llm_provider/ chat model classes (anthropic, openai)
   utils/embeddings/   text-to-vector models (openai)

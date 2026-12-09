@@ -3,8 +3,8 @@
 import httpx
 
 from src.config import AppConfig, Settings
-from src.ingest.service import IngestService
-from src.ingest.source import USAspendingSource
+from src.ingest.awards.service import IngestService
+from src.ingest.awards.source import USAspendingSource
 from src.utils.repository import create_backend
 from src.utils.http.json_client import JsonApiClient
 from src.utils.http.rate_limiter import RateLimiter

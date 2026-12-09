@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from src.config import ToolsConfig
-from src.ingest.source import AwardSource
+from src.ingest.awards.source import AwardSource
 from src.mcp_server.cached import ReadThroughCache
 from src.mcp_server.errors import ToolInputError
 from src.mcp_server.shaping import trim_award, trim_transactions

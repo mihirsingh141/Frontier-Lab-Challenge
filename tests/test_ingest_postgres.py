@@ -6,9 +6,9 @@ import psycopg
 import pytest
 
 from src.config import load_app_config, settings
-from src.ingest.models import IngestScope
-from src.ingest.service import IngestService
-from src.ingest.source import AwardSource
+from src.ingest.awards.models import IngestScope
+from src.ingest.awards.service import IngestService
+from src.ingest.awards.source import AwardSource
 from src.utils.http.json_client import ApiError
 from src.utils.repository import create_backend
 from src.utils.repository.postgres_repository import postgres_conninfo

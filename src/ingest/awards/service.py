@@ -6,8 +6,8 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from src.ingest.models import AwardResult, IngestRun, IngestScope
-from src.ingest.source import AwardSource
+from src.ingest.awards.models import AwardResult, IngestRun, IngestScope
+from src.ingest.awards.source import AwardSource
 from src.utils.repository import IngestRepository
 
 logger = logging.getLogger(__name__)

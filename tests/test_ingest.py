@@ -6,10 +6,10 @@ from fastapi.testclient import TestClient
 
 from app.dependencies import get_ingest_service
 from app.main import app
-from src.ingest.models import IngestRun, IngestScope
+from src.ingest.awards.models import IngestRun, IngestScope
 from src.utils.repository import IngestRepository, RunInProgress
-from src.ingest.service import IngestService
-from src.ingest.source import AwardSource, ScopeTooLarge, USAspendingSource
+from src.ingest.awards.service import IngestService
+from src.ingest.awards.source import AwardSource, ScopeTooLarge, USAspendingSource
 from src.utils.http.json_client import ApiError, JsonApiClient
 from src.utils.http.rate_limiter import RateLimiter
 

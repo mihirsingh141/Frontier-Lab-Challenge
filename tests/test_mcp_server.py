@@ -9,7 +9,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from src.config import ToolsConfig
-from src.ingest.source import AwardSource
+from src.ingest.awards.source import AwardSource
 from src.mcp_server.services.award_service import AwardService
 from src.mcp_server.errors import ToolInputError
 from src.mcp_server.services.sql_service import SqlService

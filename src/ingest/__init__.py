@@ -1,1 +1,1 @@
-"""ELT: extract from USAspending, load raw JSON, transform with SQL."""
+"""Ingestion pipelines. awards/ loads USAspending contracts; rules/ builds the rules search index."""

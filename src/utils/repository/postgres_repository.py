@@ -9,7 +9,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from src.config import AppConfig, Settings
-from src.ingest.models import AwardResult, IngestRun, IngestScope
+from src.ingest.awards.models import AwardResult, IngestRun, IngestScope
 from src.utils.repository.base import (
     CacheEntry,
     CacheRepository,

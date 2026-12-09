@@ -3,9 +3,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 
 from app.dependencies import get_ingest_service
 from app.models.ingestion import IngestionStarted
-from src.ingest.models import IngestRun, IngestScope
+from src.ingest.awards.models import IngestRun, IngestScope
 from src.utils.repository import RunInProgress
-from src.ingest.service import IngestService, RunNotResumable
+from src.ingest.awards.service import IngestService, RunNotResumable
 
 router = APIRouter(prefix="/ingestions", tags=["ingestion"])
 

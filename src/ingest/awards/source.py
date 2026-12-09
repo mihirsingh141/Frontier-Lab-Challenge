@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from src.ingest.models import IngestScope
+from src.ingest.awards.models import IngestScope
 from src.utils.http.json_client import JsonApiClient
 
 PAGE_SIZE = 100  # the API rejects anything larger
