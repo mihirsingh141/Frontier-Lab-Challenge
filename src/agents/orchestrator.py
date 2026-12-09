@@ -1,0 +1,90 @@
+from abc import ABC, abstractmethod
+
+from deepagents import create_deep_agent
+from deepagents.backends import StateBackend
+from deepagents.middleware.summarization import SummarizationMiddleware
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import HumanMessage
+
+from src.agents import prompts
+from src.agents.harness import restrict_default_tools
+from src.agents.subagents import build_subagents
+from src.models import InvestigationOutput, InvestigationResult, Rejection
+from src.utils.llm_provider import registered_providers
+
+# Guardrail: maximum graph steps for one agent run
+MAX_STEPS = 40
+
+
+class Orchestrator(ABC):
+    """What the review graph depends on, so tests can swap in a fake."""
+
+    @abstractmethod
+    async def investigate(
+        self, question: str | None, rejected: list[Rejection]
+    ) -> InvestigationResult:
+        """Run one attempt, remembering earlier ones in the same conversation.
+
+        question: the new user message, or None when retrying.
+        rejected: claims the verifier refused that this agent has not yet been told about.
+        """
+
+
+def verifier_feedback(rejected: list[Rejection], retrying: bool) -> str:
+    problems = "\n".join(f"- {r.finding.claim} ({r.reason})" for r in rejected)
+    action = (
+        "Support them with evidence or drop them. Return only corrected claims."
+        if retrying
+        else "Do not repeat them without new evidence."
+    )
+    return (
+        "[Automated verifier, not the user] These claims were rejected and not shown "
+        f"to the user:\n{problems}\n{action}"
+    )
+
+
+class DeepAgentOrchestrator(Orchestrator):
+    def __init__(
+        self,
+        model: BaseChatModel,
+        child_model: BaseChatModel,
+        summarize_at_tokens: int = 60_000,
+        keep_messages: int = 10,
+        remember: bool = True,
+    ) -> None:
+        restrict_default_tools(registered_providers())
+        # Replaces Deep Agents' built-in summarizer (same name). Its default waits for
+        # 85% of the context window, which on a 1M-token model is far too late.
+        summarization = SummarizationMiddleware(
+            model=model,
+            backend=StateBackend(),
+            trigger=("tokens", summarize_at_tokens),
+            keep=("messages", keep_messages),
+            trim_tokens_to_summarize=None,  # summarize all older history, don't cut it first
+        )
+        self._agent = create_deep_agent(
+            model=model,
+            system_prompt=prompts.ORCHESTRATOR,
+            subagents=build_subagents(child_model),
+            response_format=InvestigationOutput,
+            middleware=[summarization],
+            # True = keep this agent's state per conversation, using the parent graph's
+            # checkpointer. A separate saver here would be ignored when nested.
+            # Only valid inside a parent graph, so standalone use sets remember=False.
+            checkpointer=True if remember else None,
+        )
+
+    async def investigate(
+        self, question: str | None, rejected: list[Rejection]
+    ) -> InvestigationResult:
+        messages = []
+        if rejected:
+            messages.append(HumanMessage(verifier_feedback(rejected, retrying=question is None)))
+        if question is not None:
+            messages.append(HumanMessage(question))
+        state = await self._agent.ainvoke(
+            {"messages": messages}, config={"recursion_limit": MAX_STEPS}
+        )
+        output = state.get("structured_response")
+        # No tools yet, so no evidence: the verifier will reject every claim
+        return InvestigationResult(findings=output.findings if output else [], evidence={})
