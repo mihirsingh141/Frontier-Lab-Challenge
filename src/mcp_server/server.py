@@ -13,10 +13,10 @@ from mcp.types import ToolAnnotations
 
 from src.config import AppConfig, Settings, load_app_config, settings
 from src.ingest.source import USAspendingSource
-from src.mcp_server.award_service import AwardService
+from src.mcp_server.services.award_service import AwardService
 from src.mcp_server.errors import ToolInputError
-from src.mcp_server.rules_service import RulesService
-from src.mcp_server.sql_service import SqlService
+from src.mcp_server.services.rules_service import RulesService
+from src.mcp_server.services.sql_service import SqlService
 from src.rules.index import HybridRuleIndex
 from src.rules.source import EcfrSource
 from src.utils.embeddings import create_embedder

@@ -2,9 +2,9 @@ import pytest
 
 from src.agents.subagents import build_subagents
 from src.config import ToolsConfig
-from src.mcp_server.award_service import AwardService  # noqa: F401  (shared cache still imports)
+from src.mcp_server.services.award_service import AwardService  # noqa: F401  (shared cache still imports)
 from src.mcp_server.errors import ToolInputError
-from src.mcp_server.rules_service import RulesService
+from src.mcp_server.services.rules_service import RulesService
 from src.rules.index import HybridRuleIndex, RuleChunk, RuleHit, RuleIndex, reciprocal_rank_fusion
 from src.rules.indexer import RuleIndexer
 from src.rules.parsing import chunk_text, sections_in_part

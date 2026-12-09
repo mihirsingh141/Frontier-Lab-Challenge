@@ -10,9 +10,9 @@ from mcp.client.stdio import stdio_client
 
 from src.config import ToolsConfig
 from src.ingest.source import AwardSource
-from src.mcp_server.award_service import AwardService
+from src.mcp_server.services.award_service import AwardService
 from src.mcp_server.errors import ToolInputError
-from src.mcp_server.sql_service import SqlService
+from src.mcp_server.services.sql_service import SqlService
 from src.utils.http.json_client import ApiError
 from src.utils.repository import CacheEntry, CacheRepository, ReadOnlySqlRepository, SqlRejected, SqlResult
 
