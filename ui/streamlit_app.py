@@ -60,7 +60,7 @@ def ask(question: str) -> dict | None:
     payload = {"question": question, "conversation_id": st.session_state.conversation_id}
     started = time.time()
     try:
-        with st.spinner("Reviewing... this can take a minute or two"):
+        with st.spinner("Thinking..."):
             # Agent runs can take minutes, so allow a long timeout
             response = httpx.post(f"{API_URL}/reviews", json=payload, timeout=300)
             response.raise_for_status()
