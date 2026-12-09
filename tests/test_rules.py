@@ -5,11 +5,15 @@ from src.config import ToolsConfig
 from src.mcp_server.award_service import AwardService  # noqa: F401  (shared cache still imports)
 from src.mcp_server.errors import ToolInputError
 from src.mcp_server.rules_service import RulesService
-from src.rules.index import RuleChunk, RuleHit, RuleIndex
+from src.rules.index import HybridRuleIndex, RuleChunk, RuleHit, RuleIndex, blend
 from src.rules.indexer import RuleIndexer
 from src.rules.parsing import chunk_text, sections_in_part
 from src.rules.source import RuleSource
-from src.utils.embeddings import Embedder
+from src.config import RulesSearchConfig
+from src.utils.embeddings import BaseEmbedder
+from src.utils.store.lexical_store import BaseLexicalStore
+from src.utils.store.models import Document, StoreHit, VectorDocument
+from src.utils.store.vector_store import BaseVectorStore
 from src.utils.http.json_client import ApiError
 from tests.test_mcp_server import FakeCache
 
@@ -65,7 +69,7 @@ class FakeIndex(RuleIndex):
     def replace_all(self, chunks):
         self.stored = list(chunks)
 
-    def search(self, query, vector, rulebook, limit, mode="hybrid"):
+    def search(self, query, rulebook, limit, mode="hybrid"):
         if self.fail:
             raise RuntimeError("index down")
         self.queries.append((query, rulebook))
@@ -78,7 +82,10 @@ class FakeIndex(RuleIndex):
         return self.books
 
 
-class FakeEmbedder(Embedder):
+class FakeEmbedder(BaseEmbedder):
+    def __init__(self):
+        pass
+
     def embed_documents(self, texts):
         return [[float(len(t))] for t in texts]
 
@@ -86,8 +93,46 @@ class FakeEmbedder(Embedder):
         return [1.0]
 
 
+class FakeLexical(BaseLexicalStore):
+    def __init__(self, hits=(), books=("FAR",)):
+        self.hits, self.books, self.docs, self.calls = list(hits), books, [], []
+
+    def replace_all(self, documents):
+        self.docs = list(documents)
+
+    def search(self, query, limit, filters=None):
+        self.calls.append((query, limit, filters))
+        return self.hits
+
+    def count(self):
+        return len(self.docs)
+
+    def values(self, field):
+        return list(self.books)
+
+
+class FakeVector(BaseVectorStore):
+    def __init__(self, hits=()):
+        self.hits, self.docs, self.calls = list(hits), [], []
+
+    def replace_all(self, documents):
+        self.docs = list(documents)
+
+    def search(self, vector, limit, filters=None):
+        self.calls.append((vector, limit, filters))
+        return self.hits
+
+    def count(self):
+        return len(self.docs)
+
+
+def store_hit(section, score, chunk=0):
+    meta = {"section": section, "citation": f"FAR {section}", "rulebook": "FAR", "chunk": chunk}
+    return StoreHit(f"{section}#{chunk}", score, f"{section} heading", "text", meta)
+
+
 def service(source=None, index=None, **config):
-    return RulesService(source or FakeRules(), index or FakeIndex(), FakeEmbedder(), FakeCache(), ToolsConfig(**config))
+    return RulesService(source or FakeRules(), index or FakeIndex(), FakeCache(), ToolsConfig(**config))
 
 
 def test_section_text_is_one_line_per_paragraph_without_repeats():
@@ -185,9 +230,8 @@ def test_part_xml_gives_real_sections_only():
 
 
 def test_indexer_embeds_heading_with_text_and_survives_a_bad_part():
-    from src.config import SearchConfig
     index = FakeIndex()
-    count = RuleIndexer(FakeRules(), FakeEmbedder(), index, SearchConfig(chunk_chars=2000)).run()
+    count = RuleIndexer(FakeRules(), FakeEmbedder(), index, RulesSearchConfig(chunk_chars=2000)).run()
     assert count == len(index.stored) == 1  # part 99 failed and was skipped
     chunk = index.stored[0]
     assert (chunk.citation, chunk.rulebook, chunk.part) == ("FAR 52.243-4", "FAR", "52")
@@ -204,3 +248,39 @@ def test_each_analyst_gets_only_its_own_tools():
     assert {t.name for t in agents["rules-analyst"]["tools"]} == {"search_rules", "get_rule"}
     assert agents["document-analyst"]["tools"] == []
     assert agents["rules-analyst"]["skills"] == ["/rules/"]
+
+
+def test_blend_rescales_each_list_and_weights_them():
+    keyword = [store_hit("a", 10.0), store_hit("b", 2.0)]      # raw scores far larger than the vector ones
+    vector = [store_hit("b", 0.9), store_hit("c", 0.5)]
+    ranked = {h.id: round(score, 2) for h, score in blend(keyword, vector, 0.4, 0.6)}
+    # a: top of keyword only = 0.4; b: bottom of keyword (0) + top of vector (0.6); c: bottom of vector = 0
+    assert ranked == {"a#0": 0.4, "b#0": 0.6, "c#0": 0.0}
+    assert [h.id for h, _ in blend(keyword, vector, 0.4, 0.6)][:2] == ["b#0", "a#0"]
+
+
+def test_blend_handles_empty_lists_and_equal_scores():
+    assert blend([], [], 0.4, 0.6) == []
+    only = blend([store_hit("a", 3.0), store_hit("b", 3.0)], [], 0.4, 0.6)
+    assert [score for _, score in only] == [0.4, 0.4]  # equal scores do not divide by zero: full credit from that side
+
+
+def test_hybrid_index_filters_both_stores_and_returns_one_hit_per_section():
+    lexical = FakeLexical([store_hit("52.1", 5.0, 0), store_hit("52.1", 4.0, 1), store_hit("52.2", 1.0)])
+    vector = FakeVector([store_hit("52.2", 0.9)])
+    index = HybridRuleIndex(lexical, vector, FakeEmbedder(), RulesSearchConfig())
+    hits = index.search("notice", "FAR", 5)
+    assert [h.section for h in hits] == ["52.2", "52.1"]  # 52.1 appears once although it has two chunks
+    assert lexical.calls[0][2] == {"rulebook": "FAR"} and vector.calls[0][2] == {"rulebook": "FAR"}
+    assert vector.calls[0][0] == [1.0]  # the query was embedded
+    assert index.search("notice", None, 5, mode="keyword") and len(vector.calls) == 1  # vector store not touched
+    assert index.rulebooks() == ["FAR"]
+
+
+def test_hybrid_index_writes_the_same_chunks_to_both_stores():
+    lexical, vector = FakeLexical(), FakeVector()
+    index = HybridRuleIndex(lexical, vector, FakeEmbedder(), RulesSearchConfig())
+    index.replace_all([RuleChunk("52.1", "FAR 52.1", "FAR", "52", "Heading", "Body", 0, [0.5, 0.25])])
+    assert isinstance(vector.docs[0], VectorDocument) and vector.docs[0].vector == [0.5, 0.25]
+    assert lexical.docs[0] == Document("52.1#0", "Heading", "Body", lexical.docs[0].metadata)
+    assert lexical.docs[0].metadata["rulebook"] == "FAR" and vector.docs[0].id == lexical.docs[0].id

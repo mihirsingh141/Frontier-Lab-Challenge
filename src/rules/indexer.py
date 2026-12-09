@@ -1,20 +1,21 @@
 """Builds the rules search index from all of Title 48 (FAR and every agency supplement)."""
 
 import logging
+from array import array
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 
-from src.config import SearchConfig
+from src.config import RulesSearchConfig
 from src.rules.index import RuleChunk, RuleIndex
 from src.rules.parsing import chunk_text, sections_in_part
 from src.rules.source import RuleSource
-from src.utils.embeddings import Embedder
+from src.utils.embeddings import BaseEmbedder
 
 logger = logging.getLogger(__name__)
 
 
 class RuleIndexer:
-    def __init__(self, source: RuleSource, embedder: Embedder, index: RuleIndex, options: SearchConfig) -> None:
+    def __init__(self, source: RuleSource, embedder: BaseEmbedder, index: RuleIndex, options: RulesSearchConfig) -> None:
         self._source, self._embedder, self._index, self._options = source, embedder, index, options
 
     def run(self) -> int:
@@ -62,6 +63,6 @@ class RuleIndexer:
         for (section, position, piece), vector in zip(pieces, vectors, strict=True):
             yield RuleChunk(
                 section=section.number, citation=section.citation, rulebook=section.rulebook,
-                part=part, heading=section.heading, text=piece, chunk=position, embedding=vector,
+                part=part, heading=section.heading, text=piece, chunk=position, embedding=array("f", vector),
             )
         logger.info("part %s done (%d/%d): %d chunks", part, number, total, len(pieces))

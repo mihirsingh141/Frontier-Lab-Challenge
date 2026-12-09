@@ -13,7 +13,6 @@ from src.mcp_server.shaping import clean_html, cut
 from src.rules.index import RuleHit, RuleIndex
 from src.rules.parsing import ParsedSection, parse_section
 from src.rules.source import RuleSource
-from src.utils.embeddings import Embedder
 from src.utils.http.json_client import ApiError
 from src.utils.repository import CacheRepository
 
@@ -30,12 +29,11 @@ class RulesService:
         self,
         source: RuleSource,
         index: RuleIndex,
-        embedder: Embedder,
         cache: CacheRepository,
         config: ToolsConfig,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
-        self._source, self._index, self._embedder = source, index, embedder
+        self._source, self._index = source, index
         self._config = config
         self._cache = ReadThroughCache(cache, timedelta(hours=config.cache_ttl_hours), clock)
 
@@ -45,7 +43,7 @@ class RulesService:
             raise ToolInputError("query must be 2 to 300 characters.")
         rulebook = self._check_rulebook(rulebook)
         try:
-            hits = self._index.search(query, self._embedder.embed_query(query), rulebook, SEARCH_RESULTS)
+            hits = self._index.search(query, rulebook, SEARCH_RESULTS)
             results, mode = [self._shape(hit) for hit in hits], "hybrid (keyword + semantic)"
         except Exception as error:  # index down, embeddings failed: degrade, don't fail
             logger.warning("Hybrid search failed (%s); using eCFR keyword search", error)

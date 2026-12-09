@@ -1,16 +1,22 @@
-"""Where rule text is searched. OpenSearch scores keywords with BM25 and vectors with kNN,
-and a search pipeline blends the two, so one index serves both."""
+"""Rule search: a keyword store and a vector store, blended here.
 
-import time
+Each store only knows its own kind of search and can be swapped through config. The blend
+lives in this file, so it is the same whichever backends are chosen.
+"""
+
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from itertools import tee
 
-from opensearchpy import OpenSearch, helpers
+from src.config import RulesSearchConfig
+from src.utils.embeddings import BaseEmbedder
+from src.utils.store.lexical_store import BaseLexicalStore
+from src.utils.store.models import Document, StoreHit, VectorDocument
+from src.utils.store.vector_store import BaseVectorStore
 
-from src.config import AppConfig, Settings
-
-PIPELINE = "rules-hybrid"
+# Fetch more chunks than needed: several can belong to one section, and we return sections
+OVERFETCH = 5
 
 
 @dataclass
@@ -24,7 +30,9 @@ class RuleChunk:
     heading: str
     text: str
     chunk: int  # position within the section
-    embedding: list[float]
+    # Held compactly (array of 32-bit floats): both stores read the stream, so up to the whole
+    # index is in memory at once, and Python float lists are about 8 times larger
+    embedding: Sequence[float]
 
 
 @dataclass
@@ -43,9 +51,7 @@ class RuleIndex(ABC):
         """Rebuild the index from scratch."""
 
     @abstractmethod
-    def search(
-        self, query: str, vector: list[float], rulebook: str | None, limit: int, mode: str = "hybrid"
-    ) -> list[RuleHit]:
+    def search(self, query: str, rulebook: str | None, limit: int, mode: str = "hybrid") -> list[RuleHit]:
         """mode: 'hybrid' (default), 'keyword' or 'vector'. One hit per section."""
 
     @abstractmethod
@@ -56,113 +62,80 @@ class RuleIndex(ABC):
         """Rulebooks present in the index, e.g. FAR, VAAR, DFARS."""
 
 
-class OpenSearchRuleIndex(RuleIndex):
-    def __init__(self, settings: Settings, config: AppConfig) -> None:
-        options = config.search
-        self._options = options
-        self._client = OpenSearch(
-            hosts=[{"host": settings.opensearch_host or options.host, "port": options.port}],
-            timeout=30,
-            max_retries=2,
-            retry_on_timeout=True,
-        )
+def blend(keyword: list[StoreHit], vector: list[StoreHit], keyword_weight: float, vector_weight: float) -> list[tuple[StoreHit, float]]:
+    """Weighted blend of two ranked lists whose raw scores are not comparable.
+
+    Each list's scores are rescaled to 0..1 (best = 1, worst = 0), then combined with the
+    weights; a result missing from one list gets 0 from it. This is the same idea as
+    OpenSearch's min-max normalization with an arithmetic mean.
+    """
+    total = keyword_weight + vector_weight
+    scored: dict[str, float] = {}
+    hits: dict[str, StoreHit] = {}
+    for results, weight in ((keyword, keyword_weight / total), (vector, vector_weight / total)):
+        if not results:
+            continue
+        low, high = min(h.score for h in results), max(h.score for h in results)
+        for hit in results:
+            scaled = (hit.score - low) / (high - low) if high > low else 1.0
+            scored[hit.id] = scored.get(hit.id, 0.0) + weight * scaled
+            hits.setdefault(hit.id, hit)
+    return sorted(((hits[i], s) for i, s in scored.items()), key=lambda pair: pair[1], reverse=True)
+
+
+class HybridRuleIndex(RuleIndex):
+    def __init__(
+        self,
+        lexical: BaseLexicalStore,
+        vector: BaseVectorStore,
+        embedder: BaseEmbedder,
+        options: RulesSearchConfig,
+    ) -> None:
+        self._lexical, self._vector, self._embedder, self._options = lexical, vector, embedder, options
 
     def replace_all(self, chunks: Iterable[RuleChunk]) -> None:
-        name = self._options.index
-        # Index first under a new name and swap at the end, so search never sees a half-built index
-        # (a new name each time, so the live index is never touched until the swap)
-        fresh = f"{name}-{int(time.time())}"
-        self._client.indices.create(index=fresh, body=self._mapping())
-        self._put_pipeline()
-        try:
-            helpers.bulk(
-                self._client,
-                ({"_index": fresh, "_id": f"{c.section}#{c.chunk}", "_source": c.__dict__} for c in chunks),
-                chunk_size=200,
-            )
-        except Exception:
-            self._client.indices.delete(index=fresh)  # leave nothing half-built behind
-            raise
-        self._client.indices.refresh(index=fresh)
-        actions = [{"add": {"index": fresh, "alias": name}}]
-        old = list(self._client.indices.get_alias(name=name)) if self._client.indices.exists_alias(name=name) else []
-        actions += [{"remove": {"index": index, "alias": name}} for index in old]
-        self._client.indices.update_aliases(body={"actions": actions})
-        for index in old:
-            self._client.indices.delete(index=index)
+        # Chunks arrive as a stream (embedding them is slow), so both stores share one pass.
+        # tee buffers what the first store has read until the second catches up.
+        for_lexical, for_vector = tee(chunks)
+        self._lexical.replace_all(self._document(c) for c in for_lexical)
+        self._vector.replace_all(self._vector_document(c) for c in for_vector)
 
-    def count(self) -> int:
-        return self._client.count(index=self._options.index)["count"]
+    @staticmethod
+    def _metadata(chunk: RuleChunk) -> dict[str, str | int]:
+        return {"section": chunk.section, "citation": chunk.citation, "rulebook": chunk.rulebook,
+                "part": chunk.part, "chunk": chunk.chunk}
 
-    def rulebooks(self) -> list[str]:
-        response = self._client.search(index=self._options.index, body={
-            "size": 0, "aggs": {"books": {"terms": {"field": "rulebook", "size": 100}}}
-        })
-        return sorted(b["key"] for b in response["aggregations"]["books"]["buckets"])
+    def _document(self, chunk: RuleChunk) -> Document:
+        return Document(f"{chunk.section}#{chunk.chunk}", chunk.heading, chunk.text, self._metadata(chunk))
 
-    def search(
-        self, query: str, vector: list[float], rulebook: str | None, limit: int, mode: str = "hybrid"
-    ) -> list[RuleHit]:
-        filters = [{"term": {"rulebook": rulebook}}] if rulebook else []
-        keyword = {"bool": {
-            "must": [{"multi_match": {"query": query, "fields": ["heading^2", "text", "citation"]}}],
-            "filter": filters,
-        }}
-        # Over-fetch chunks: several can belong to one section, and we return sections
-        fetch = limit * 5
-        nearest = {"knn": {"embedding": {"vector": vector, "k": fetch, "filter": {"bool": {"filter": filters}}}}}
-        if mode == "keyword":
-            body, params = {"query": keyword}, {}
-        elif mode == "vector":
-            body, params = {"query": nearest}, {}
-        else:
-            body = {"query": {"hybrid": {"queries": [keyword, nearest]}}}
-            params = {"search_pipeline": PIPELINE}
-        body["size"] = fetch
-        body["_source"] = {"excludes": ["embedding"]}
-        response = self._client.search(index=self._options.index, body=body, params=params)
-
-        hits, seen = [], set()
-        for hit in response["hits"]["hits"]:
-            source = hit["_source"]
-            if source["section"] in seen:
-                continue  # keep the best-scoring chunk of each section
-            seen.add(source["section"])
-            hits.append(RuleHit(
-                section=source["section"], citation=source["citation"], rulebook=source["rulebook"],
-                heading=source["heading"], excerpt=source["text"], score=hit["_score"],
-            ))
-        return hits[:limit]
-
-    def _put_pipeline(self) -> None:
-        options = self._options
-        self._client.transport.perform_request(
-            "PUT", f"/_search/pipeline/{PIPELINE}",
-            body={"phase_results_processors": [{"normalization-processor": {
-                "normalization": {"technique": "min_max"},
-                "combination": {
-                    "technique": "arithmetic_mean",
-                    # Same order as the queries in search(): keyword first, then vector
-                    "parameters": {"weights": [options.keyword_weight, options.vector_weight]},
-                },
-            }}]},
+    def _vector_document(self, chunk: RuleChunk) -> VectorDocument:
+        return VectorDocument(
+            f"{chunk.section}#{chunk.chunk}", chunk.heading, chunk.text, self._metadata(chunk), list(chunk.embedding)
         )
 
-    def _mapping(self) -> dict:
-        return {
-            "settings": {"index": {"knn": True}, "analysis": {"analyzer": {"default": {"type": "english"}}}},
-            "mappings": {"properties": {
-                "section": {"type": "keyword"},
-                "citation": {"type": "text", "analyzer": "standard"},
-                "rulebook": {"type": "keyword"},
-                "part": {"type": "keyword"},
-                "heading": {"type": "text"},
-                "text": {"type": "text"},
-                "chunk": {"type": "integer"},
-                "embedding": {
-                    "type": "knn_vector",
-                    "dimension": self._options.embedding_dimensions,
-                    "method": {"name": "hnsw", "space_type": "cosinesimil", "engine": "lucene"},
-                },
-            }},
-        }
+    def count(self) -> int:
+        return self._lexical.count()
+
+    def rulebooks(self) -> list[str]:
+        return self._lexical.values("rulebook")
+
+    def search(self, query: str, rulebook: str | None, limit: int, mode: str = "hybrid") -> list[RuleHit]:
+        filters = {"rulebook": rulebook} if rulebook else None
+        fetch = limit * OVERFETCH
+        keyword = self._lexical.search(query, fetch, filters) if mode in ("hybrid", "keyword") else []
+        vector = (
+            self._vector.search(self._embedder.embed_query(query), fetch, filters)
+            if mode in ("hybrid", "vector") else []
+        )
+        ranked = blend(keyword, vector, self._options.keyword_weight, self._options.vector_weight)
+        hits, seen = [], set()
+        for hit, score in ranked:
+            section = hit.metadata["section"]
+            if section in seen:
+                continue  # keep the best-scoring chunk of each section
+            seen.add(section)
+            hits.append(RuleHit(
+                section=str(section), citation=str(hit.metadata["citation"]),
+                rulebook=str(hit.metadata["rulebook"]), heading=hit.title, excerpt=hit.text, score=score,
+            ))
+        return hits[:limit]

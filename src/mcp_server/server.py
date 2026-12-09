@@ -17,12 +17,14 @@ from src.mcp_server.award_service import AwardService
 from src.mcp_server.errors import ToolInputError
 from src.mcp_server.rules_service import RulesService
 from src.mcp_server.sql_service import SqlService
-from src.rules.index import OpenSearchRuleIndex
+from src.rules.index import HybridRuleIndex
 from src.rules.source import EcfrSource
-from src.utils.embeddings import OpenAIEmbedder
+from src.utils.embeddings import create_embedder
 from src.utils.http.json_client import ApiError, JsonApiClient
 from src.utils.http.rate_limiter import RateLimiter
 from src.utils.repository import create_backend
+from src.utils.store.lexical_store import create_lexical_store
+from src.utils.store.vector_store import create_vector_store
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=True)
 
@@ -106,10 +108,11 @@ def build_default_server(app_settings: Settings, config: AppConfig) -> FastMCP:
         RateLimiter(options.requests_per_second),
         options.max_retries,
     )
-    rules = RulesService(
-        EcfrSource(ecfr), OpenSearchRuleIndex(app_settings, config),
-        OpenAIEmbedder(app_settings, config), backend.cache(), config.tools,
+    index = HybridRuleIndex(
+        create_lexical_store(app_settings, config), create_vector_store(app_settings, config),
+        create_embedder(app_settings, config), config.rules_search,
     )
+    rules = RulesService(EcfrSource(ecfr), index, backend.cache(), config.tools)
     return build_server(awards, sql, rules)
 
 

@@ -75,6 +75,8 @@ src/
   ingest/             USAspending ingestion (search, fetch, retry rounds)
   skills/             SKILL.md files, one folder per analyst
   utils/llm_provider/ chat model classes (anthropic, openai)
+  utils/embeddings/   text-to-vector models (openai)
+  utils/store/        lexical_store/ (keyword search) and vector_store/ (semantic search), backends from config
   utils/repository/   database access behind base classes; postgres + its SQL
   utils/checkpointer/ where chat state is saved
   utils/http/         rate limiter and retrying JSON client
@@ -101,7 +103,7 @@ pyproject.toml, Dockerfile, docker-compose.yml
 | Peer baseline (Postgres, built) | Awards and transactions | `POST /ingestions`; every award tracked in `meta.ingest_awards`; failed awards retried in up to 3 extra rounds; published only if complete | New run each time |
 | Response cache (Postgres, built) | Single-award API responses | Filled on first lookup | Replaced after 24h |
 | Document index (planned, Postgres full-text search) | Text from SAM.gov PDFs in `data/documents/<contract_id>/` | Manual download, then an index script | Rerun; unchanged file hashes skipped |
-| Rules index (OpenSearch, built) | All of Title 48: FAR plus 26 agency supplements, 17,941 chunks of about 1,500 characters, current text | `make index-rules` (about 30 minutes; OpenAI embeddings) | Rerun to refresh; the old index keeps serving until the new one is complete |
+| Rules index (OpenSearch, built: keyword index `rules-lexical` and vector index `rules-vector`) | All of Title 48: FAR plus 26 agency supplements, 17,941 chunks of about 1,500 characters, current text | `make index-rules` (about 30 minutes; OpenAI embeddings) | Rerun to refresh; the old index keeps serving until the new one is complete |
 | Rules cache (built, Postgres) | `get_rule` text by section and date | Filled on first request from eCFR | 24h; warm it before the demo |
 
 Skills are written by hand and versioned in git.
