@@ -133,7 +133,7 @@ Skills are written by hand and versioned in git.
 |---|---|---|
 | Dec 8 | Scaffold, agents, ingestion | Done |
 | Dec 9 | MCP server, spending analyst, verifier end to end | Done (one real question run) |
-| Dec 10 | Tracing, then rules analyst | Next |
+| Dec 10 | Tracing (a review question took 97s), then rules analyst | Next |
 | Dec 11 | Document analyst, remaining skills | |
 | Dec 12 | Evaluation, token limits, error handling | |
 | Dec 13 | README, demo path, recorded backup | |
@@ -153,7 +153,7 @@ Not yet checked: six offers received; SAM.gov notice lists $8.22M total value wh
 ## Open decisions and risks
 
 - **Chat memory:** inside the deep agent, per conversation, in Postgres (in-memory for tests), summarized past a token limit set in config. The outer graph keeps evidence.
-- **Greetings and clarifications:** currently end as "No supported findings." A separate verified non-factual reply is undecided.
+- **Reply field (built):** greetings, questions back and refusals go in `reply`; its figures must appear in verified claims' records or it is dropped. A reply could still state a fact without a number; the evaluation set should test that.
 - **Model behavior:** one question tried on one model. Run time varied (110s, then 29s) and is not traced yet.
 - **Number check limits:** it does not judge wording, and numbers written as words are not checked.
 - **Documents:** availability and text quality are unknown; downloading PDFs needs your approval.

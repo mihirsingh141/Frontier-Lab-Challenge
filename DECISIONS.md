@@ -36,5 +36,6 @@
 | 2026-12-09 | `FigureVerifier`: every number in a claim must appear in the cited records (rounding allowed, ratio-to-percent allowed); no query re-execution | Re-run SQL; LLM judge | Tool results are deterministic, so stored copies are the truth; derived numbers must be computed in SQL. Does not check wording or numbers written as words |
 | 2026-12-09 | Schema and procedure live in the `cost-growth-review` skill, not an MCP resource | MCP resource for the schema | Schema is only useful with the procedure around it; skill loads on demand from `src/skills/` through a read-only filesystem backend |
 | 2026-12-09 | First real run on OpenAI `gpt-6-luna` (model exists for this key) | Anthropic | Key available now; provider is a config switch |
+| 2026-12-09 | Orchestrator returns `reply` (chat text) plus `findings`; report = checked reply, then verified claims | Separate writer node after the verifier | No extra model call and no second place where numbers can change; a reply figure must appear in a verified claim's records, else the reply is dropped |
 
 **Proposed, not yet confirmed:** read-through API cache kept separate from the peer baseline.

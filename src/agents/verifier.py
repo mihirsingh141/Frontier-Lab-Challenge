@@ -11,6 +11,10 @@ class Verifier(ABC):
     ) -> tuple[list[Finding], list[Rejection]]:
         """Split findings into (verified, rejected)."""
 
+    def verify_reply(self, reply: str, verified: list[Finding], evidence: dict[str, str]) -> str:
+        """Return the reply if it is acceptable, else "". Default: accept."""
+        return reply
+
 
 class CitationVerifier(Verifier):
     """Code check only: every cited record must have been fetched in this run.
@@ -77,6 +81,14 @@ class FigureVerifier(Verifier):
                 verified.append(finding)
         return verified, rejected
 
+    def verify_reply(self, reply: str, verified: list[Finding], evidence: dict[str, str]) -> str:
+        """The reply may state a figure only if a verified claim's records contain it."""
+        cited = " ".join(evidence.get(c.record_id, "") for f in verified for c in f.citations)
+        available = [float(n) for n in NUMBER_IN_RECORD.findall(cited)]
+        if all(self._found(m, available) for m in NUMBER_IN_CLAIM.finditer(reply)):
+            return reply
+        return ""  # dropped, not retried: the verified claims still carry the facts
+
     @staticmethod
     def _found(match: re.Match, available: list[float]) -> bool:
         text, unit = match.group(1), (match.group(2) or "").lower()
@@ -105,3 +117,8 @@ class CompositeVerifier(Verifier):
             passed, failed = verifier.verify(passed, evidence)
             rejected += failed
         return passed, rejected
+
+    def verify_reply(self, reply: str, verified: list[Finding], evidence: dict[str, str]) -> str:
+        for verifier in self._verifiers:
+            reply = verifier.verify_reply(reply, verified, evidence)
+        return reply

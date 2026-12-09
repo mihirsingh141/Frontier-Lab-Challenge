@@ -2,9 +2,9 @@ import asyncio
 
 import pytest
 
-from src.agents.graph import build_review_graph
+from src.agents.graph import build_report, build_review_graph
 from src.agents.orchestrator import Orchestrator
-from src.agents.verifier import CitationVerifier
+from src.agents.verifier import CitationVerifier, CompositeVerifier, FigureVerifier
 from src.models import Citation, Finding, InvestigationResult
 from src.review_service import ReviewService
 from src.utils.checkpointer.memory_checkpointer import build_memory_saver
@@ -85,3 +85,20 @@ def test_conversations_are_isolated():
 
     assert orchestrator.seen[2] == ("second", [])
     assert other.findings == []  # bob cannot cite alice's evidence
+
+
+def test_report_shows_reply_then_verified_claims():
+    claim = Finding(claim="Obligated 5", citations=[Citation(source="s", record_id="r1")])
+    assert build_report("Here is what I found.", [claim]) == "Here is what I found.\n\n- Obligated 5 [r1]"
+    assert build_report("Hello! Which contract?", []) == "Hello! Which contract?"
+    assert build_report("", []) == "No supported findings."
+
+
+def test_reply_with_unsupported_figures_is_dropped_but_claims_stay():
+    record = '{"record_id": "r1", "amount": 5}'
+    claim = Finding(claim="Obligated 5", citations=[Citation(source="s", record_id="r1")])
+    verifier = CompositeVerifier([CitationVerifier(), FigureVerifier()])
+    assert verifier.verify_reply("I found 5 things", [claim], {"r1": record}) == "I found 5 things"
+    assert verifier.verify_reply("Obligation was 99", [claim], {"r1": record}) == ""
+    assert verifier.verify_reply("Hi, 3 questions?", [], {}) == ""  # no evidence, no figures
+    assert verifier.verify_reply("Hi! How can I help?", [], {}) == "Hi! How can I help?"

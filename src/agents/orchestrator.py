@@ -101,5 +101,7 @@ class DeepAgentOrchestrator(Orchestrator):
             current_recorder.reset(token)
         output = state.get("structured_response")
         return InvestigationResult(
-            findings=output.findings if output else [], evidence=recorder.records
+            reply=output.reply if output else "",
+            findings=output.findings if output else [],
+            evidence=recorder.records,
         )

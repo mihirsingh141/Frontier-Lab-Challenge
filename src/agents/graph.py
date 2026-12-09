@@ -24,6 +24,7 @@ class ReviewState(TypedDict):
     unreported: list[Rejection]  # final rejections the agent has not been told about yet
     # Reset every turn
     question: str
+    reply: str  # the agent's latest chat text, not yet checked
     findings: list[Finding]  # latest, not yet verified
     verified: list[Finding]  # accumulates across attempts
     rejected: list[Rejection]  # from the latest attempt
@@ -34,18 +35,18 @@ class ReviewState(TypedDict):
 def new_turn(question: str) -> dict:
     # evidence and unreported are left out on purpose: the checkpointer keeps them
     return {
-        "question": question, "findings": [], "verified": [],
+        "question": question, "reply": "", "findings": [], "verified": [],
         "rejected": [], "attempts": 0, "answer": "",
     }
 
 
-def build_report(verified: list[Finding]) -> str:
-    # Plain code on verified claims only, so unchecked prose cannot reach the user
-    if not verified:
-        return "No supported findings."
-    return "\n".join(
+def build_report(reply: str, verified: list[Finding]) -> str:
+    # Plain code: the checked reply, then verified claims only
+    bullets = "\n".join(
         f"- {f.claim} [{', '.join(c.record_id for c in f.citations)}]" for f in verified
     )
+    parts = [part for part in (reply.strip(), bullets) if part]
+    return "\n\n".join(parts) or "No supported findings."
 
 
 def build_review_graph(
@@ -58,6 +59,8 @@ def build_review_graph(
             # Retry: the question is already in the agent's history
             result = await orchestrator.investigate(None, state["rejected"])
         return {
+            # A retry may return no reply; keep the earlier one
+            "reply": result.reply or state.get("reply", ""),
             "findings": result.findings,
             "evidence": {**state.get("evidence", {}), **result.evidence},
             "attempts": state["attempts"] + 1,
@@ -69,7 +72,11 @@ def build_review_graph(
         return {"verified": state["verified"] + new, "rejected": failed}
 
     def report(state: ReviewState) -> dict:
-        return {"answer": build_report(state["verified"]), "unreported": state["rejected"]}
+        reply = verifier.verify_reply(state["reply"], state["verified"], state["evidence"])
+        return {
+            "answer": build_report(reply, state["verified"]),
+            "unreported": state["rejected"],
+        }
 
     def after_verify(state: ReviewState) -> str:
         retry = state["rejected"] and state["attempts"] < MAX_ATTEMPTS

@@ -21,12 +21,21 @@ class Rejection(BaseModel):
 
 
 class InvestigationOutput(BaseModel):
-    """What the orchestrator agent must return: claims, not free prose."""
+    """What the orchestrator agent must return."""
 
+    reply: str = Field(
+        default="",
+        description=(
+            "Short chat text shown to the user: greetings, a question back, a refusal, or a "
+            "one-line framing of the findings. No facts or figures of its own: every fact "
+            "belongs in findings with a citation."
+        ),
+    )
     findings: list[Finding]
 
 
 class InvestigationResult(BaseModel):
+    reply: str = ""
     findings: list[Finding]
     # record_id -> text that tools actually returned during this run
     evidence: dict[str, str] = {}
