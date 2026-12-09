@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.routers import health, ingestion, reviews
+from src.agents.mcp_tools import McpToolbox
 from src.config import load_app_config, settings
 from src.errors import ConfigError
 from src.utils.checkpointer import create_checkpointer_provider
@@ -15,8 +16,10 @@ from src.utils.checkpointer import create_checkpointer_provider
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Database connections are opened once and closed on shutdown
     provider = create_checkpointer_provider(settings, load_app_config())
-    async with provider.open() as checkpointer:
+    # The MCP server subprocess starts with the app and stops with it
+    async with provider.open() as checkpointer, McpToolbox() as toolbox:
         app.state.checkpointer = checkpointer
+        app.state.tools = toolbox.tools
         yield
 
 

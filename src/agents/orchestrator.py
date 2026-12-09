@@ -1,12 +1,15 @@
 from abc import ABC, abstractmethod
+from pathlib import Path
 
 from deepagents import create_deep_agent
-from deepagents.backends import StateBackend
+from deepagents.backends import FilesystemBackend, StateBackend
 from deepagents.middleware.summarization import SummarizationMiddleware
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import HumanMessage
+from langchain_core.tools import BaseTool
 
 from src.agents import prompts
+from src.agents.evidence import EvidenceRecorder, current_recorder
 from src.agents.harness import restrict_default_tools
 from src.agents.subagents import build_subagents
 from src.models import InvestigationOutput, InvestigationResult, Rejection
@@ -14,6 +17,7 @@ from src.utils.llm_provider import registered_providers
 
 # Guardrail: maximum graph steps for one agent run
 MAX_STEPS = 40
+SKILLS_DIR = Path(__file__).resolve().parents[1] / "skills"
 
 
 class Orchestrator(ABC):
@@ -51,6 +55,8 @@ class DeepAgentOrchestrator(Orchestrator):
         summarize_at_tokens: int = 60_000,
         keep_messages: int = 10,
         remember: bool = True,
+        spending_tools: list[BaseTool] | None = None,
+        use_skills: bool = False,
     ) -> None:
         restrict_default_tools(registered_providers())
         # Replaces Deep Agents' built-in summarizer (same name). Its default waits for
@@ -65,7 +71,10 @@ class DeepAgentOrchestrator(Orchestrator):
         self._agent = create_deep_agent(
             model=model,
             system_prompt=prompts.ORCHESTRATOR,
-            subagents=build_subagents(child_model),
+            subagents=build_subagents(child_model, spending_tools, use_skills),
+            # Skills are read from disk through this backend. virtual_mode confines it to
+            # the skills folder, and every write tool is excluded, so it is read-only.
+            backend=FilesystemBackend(root_dir=SKILLS_DIR, virtual_mode=True) if use_skills else None,
             response_format=InvestigationOutput,
             middleware=[summarization],
             # True = keep this agent's state per conversation, using the parent graph's
@@ -82,9 +91,15 @@ class DeepAgentOrchestrator(Orchestrator):
             messages.append(HumanMessage(verifier_feedback(rejected, retrying=question is None)))
         if question is not None:
             messages.append(HumanMessage(question))
-        state = await self._agent.ainvoke(
-            {"messages": messages}, config={"recursion_limit": MAX_STEPS}
-        )
+        recorder = EvidenceRecorder()
+        token = current_recorder.set(recorder)
+        try:
+            state = await self._agent.ainvoke(
+                {"messages": messages}, config={"recursion_limit": MAX_STEPS}
+            )
+        finally:
+            current_recorder.reset(token)
         output = state.get("structured_response")
-        # No tools yet, so no evidence: the verifier will reject every claim
-        return InvestigationResult(findings=output.findings if output else [], evidence={})
+        return InvestigationResult(
+            findings=output.findings if output else [], evidence=recorder.records
+        )
