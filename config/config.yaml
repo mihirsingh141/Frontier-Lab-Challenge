@@ -41,3 +41,16 @@ postgres:
   readonly_user: agent_readonly
   readonly_password: "5dfa47ebe208fe01dc0bd6e51fb2afd2"
   password: "c0c4546fa35ed479cf438a41317e644d"
+
+# Rules search (OpenSearch)
+search:
+  host: 127.0.0.1
+  port: 9200
+  index: rules
+  embedding_model: text-embedding-3-small
+  embedding_dimensions: 1536
+  keyword_weight: 0.4
+  vector_weight: 0.6
+  chunk_chars: 1500
+  fetch_workers: 4  # parallel eCFR downloads when building the index
+  fetch_requests_per_second: 2  # eCFR answers 429 above this

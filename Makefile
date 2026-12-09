@@ -1,5 +1,5 @@
 # Usage: make api-ui (both), or make api and make ui in two terminals
-.PHONY: api ui api-ui
+.PHONY: api ui api-ui index-rules
 
 # Starts the database if it is not running (the API and its MCP tools need it), then the API
 api:
@@ -12,3 +12,8 @@ ui:
 # Both at once; Ctrl-C stops both
 api-ui:
 	$(MAKE) -j2 api ui
+
+# Rebuild the rules search index from eCFR (several minutes, uses OpenAI embeddings)
+index-rules:
+	docker compose up -d --wait opensearch
+	uv run python -m src.rules.build_index

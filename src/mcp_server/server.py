@@ -17,7 +17,9 @@ from src.mcp_server.award_service import AwardService
 from src.mcp_server.errors import ToolInputError
 from src.mcp_server.rules_service import RulesService
 from src.mcp_server.sql_service import SqlService
+from src.rules.index import OpenSearchRuleIndex
 from src.rules.source import EcfrSource
+from src.utils.embeddings import OpenAIEmbedder
 from src.utils.http.json_client import ApiError, JsonApiClient
 from src.utils.http.rate_limiter import RateLimiter
 from src.utils.repository import create_backend
@@ -67,18 +69,20 @@ def build_server(awards: AwardService, sql: SqlService, rules: RulesService) -> 
         return guarded(lambda: sql.execute(query))
 
     @server.tool(annotations=READ_ONLY)
-    def search_rules(query: str, rulebook: str = "FAR", as_of: str | None = None) -> dict:
-        """Find sections of the acquisition regulations by keyword. rulebook is FAR (Federal
-        Acquisition Regulation, the government-wide rules) or VAAR (VA Acquisition Regulation).
-        as_of is a date like 2024-07-18, normally the contract's signing date; omit for today.
-        Returns section numbers, headings and short excerpts, for finding sections only.
-        These results cannot be cited: read the section with get_rule first."""
-        return guarded(lambda: rules.search(query, rulebook, as_of))
+    def search_rules(query: str, rulebook: str | None = None) -> dict:
+        """Find sections of the federal acquisition regulations (Title 48) that match a question
+        or keywords, using keyword and semantic search together. Describe what you are looking
+        for in plain words, for example "contractor notice when site conditions differ".
+        rulebook narrows the search to one set of rules: FAR (government-wide), VAAR (Veterans
+        Affairs), DFARS (Defense), GSAR (General Services) and so on; omit it to search all.
+        Returns section numbers, headings and short excerpts, to find sections only. These
+        results cannot be cited: read the section with get_rule first."""
+        return guarded(lambda: rules.search(query, rulebook))
 
     @server.tool(annotations=READ_ONLY)
     def get_rule(section: str, as_of: str | None = None) -> dict:
-        """Read the full text of one FAR or VAAR section, such as 52.243-4 (Changes clause) or
-        852.236-71, as it read on a date. as_of is a date like 2024-07-18, normally the
+        """Read the full text of one acquisition regulation section, such as 52.243-4 (FAR
+        Changes clause), 852.236-71 (VAAR) or 252.236-7000 (DFARS), as it read on a date. as_of is a date like 2024-07-18, normally the
         contract's signing date; omit for today. Long sections are cut (see truncated).
         Cite the returned record_id for any claim about what the regulation says."""
         return guarded(lambda: rules.get_rule(section, as_of))
@@ -102,7 +106,10 @@ def build_default_server(app_settings: Settings, config: AppConfig) -> FastMCP:
         RateLimiter(options.requests_per_second),
         options.max_retries,
     )
-    rules = RulesService(EcfrSource(ecfr), backend.cache(), config.tools)
+    rules = RulesService(
+        EcfrSource(ecfr), OpenSearchRuleIndex(app_settings, config),
+        OpenAIEmbedder(app_settings, config), backend.cache(), config.tools,
+    )
     return build_server(awards, sql, rules)
 
 

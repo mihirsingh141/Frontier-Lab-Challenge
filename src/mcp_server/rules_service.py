@@ -1,6 +1,6 @@
 """Regulation lookups (FAR, VAAR) from eCFR, with the same cache as award lookups."""
 
-import json
+import logging
 import re
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
@@ -10,48 +10,79 @@ from src.config import ToolsConfig
 from src.mcp_server.cached import ReadThroughCache
 from src.mcp_server.errors import ToolInputError
 from src.mcp_server.shaping import clean_html, cut
-from src.rules.source import CHAPTERS, RuleSource
+from src.rules.index import RuleHit, RuleIndex
+from src.rules.parsing import ParsedSection, parse_section
+from src.rules.source import RuleSource
+from src.utils.embeddings import Embedder
 from src.utils.http.json_client import ApiError
 from src.utils.repository import CacheRepository
 
-# 52.243-4, 36.209, 852.236-71. A "FAR " or "VAAR " prefix is accepted and dropped.
-SECTION = re.compile(r"^(?:FAR |VAAR |48 CFR )?(\d{1,3})\.(\d{1,4})(?:-(\d{1,4}))?$", re.IGNORECASE)
+# 52.243-4, 36.209, 852.236-71, 252.236-7000. A prefix such as "FAR " or "DFARS " is dropped.
+SECTION = re.compile(r"^(?:[A-Za-z]{2,6} |48 CFR )?(\d{1,4})\.(\d{1,4})(?:-(\d{1,4}))?$")
 SEARCH_RESULTS = 8
 EARLIEST = date(1990, 1, 1)
-INLINE_TAGS = {"I", "B", "E", "SU", "SUB", "SUP", "FR", "FTREF", "AC"}
 
-
-def rulebook_of(part: int) -> str:
-    if 1 <= part <= 99:
-        return "FAR"
-    if 800 <= part <= 899:
-        return "VAAR"
-    raise ToolInputError("Only FAR (parts 1-99) and VAAR (parts 800-899) are available.")
+logger = logging.getLogger(__name__)
 
 
 class RulesService:
     def __init__(
         self,
         source: RuleSource,
+        index: RuleIndex,
+        embedder: Embedder,
         cache: CacheRepository,
         config: ToolsConfig,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
-        self._source = source
+        self._source, self._index, self._embedder = source, index, embedder
         self._config = config
         self._cache = ReadThroughCache(cache, timedelta(hours=config.cache_ttl_hours), clock)
 
-    def search(self, query: str, rulebook: str = "FAR", as_of: str | None = None) -> dict:
+    def search(self, query: str, rulebook: str | None = None) -> dict:
         query = " ".join(query.split())
-        if not 2 <= len(query) <= 200:
-            raise ToolInputError("query must be 2 to 200 characters.")
-        rulebook = rulebook.upper()
-        if rulebook not in CHAPTERS:
-            raise ToolInputError(f"rulebook must be one of: {', '.join(CHAPTERS)}.")
-        date_used = self._date(as_of)
-        key = f"ecfr:search:{rulebook}:{date_used}:{query.lower()}"
-        response, fetched, stale = self._cache.get(
-            key, lambda: self._source.search(query, rulebook, date_used, SEARCH_RESULTS * 2)
+        if not 2 <= len(query) <= 300:
+            raise ToolInputError("query must be 2 to 300 characters.")
+        rulebook = self._check_rulebook(rulebook)
+        try:
+            hits = self._index.search(query, self._embedder.embed_query(query), rulebook, SEARCH_RESULTS)
+            results, mode = [self._shape(hit) for hit in hits], "hybrid (keyword + semantic)"
+        except Exception as error:  # index down, embeddings failed: degrade, don't fail
+            logger.warning("Hybrid search failed (%s); using eCFR keyword search", error)
+            results, mode = self._keyword_fallback(query, rulebook), "keyword only (fallback)"
+        # No record_id on purpose: a search excerpt cannot be cited, only get_rule text can
+        return {
+            "source": "eCFR (indexed)",
+            "search_mode": mode,
+            "rulebook": rulebook or "all",
+            "results": results,
+            "note": "Searches current rules. Excerpts only help find sections: read one with "
+                    "get_rule, using the contract's signing date, before relying on it.",
+        }
+
+    def _shape(self, hit: RuleHit) -> dict:
+        return {
+            "section": hit.section, "citation": hit.citation, "rulebook": hit.rulebook,
+            "heading": hit.heading, "excerpt": cut(hit.excerpt, self._config.text_max_chars),
+        }
+
+    def _check_rulebook(self, rulebook: str | None) -> str | None:
+        if not rulebook:
+            return None
+        try:
+            known = self._index.rulebooks()
+        except Exception:
+            return rulebook.upper()  # index unreachable: the fallback search copes
+        by_name = {name.upper(): name for name in known}
+        if rulebook.upper() not in by_name:
+            raise ToolInputError(f"rulebook must be one of: {', '.join(known)} (or omit it to search all).")
+        return by_name[rulebook.upper()]
+
+    def _keyword_fallback(self, query: str, rulebook: str | None) -> list[dict]:
+        latest = self._latest_date()
+        response, _, _ = self._cache.get(
+            f"ecfr:search:{rulebook}:{latest}:{query.lower()}",
+            lambda: self._source.search(query, rulebook, latest, SEARCH_RESULTS * 2),
         )
         seen, results = set(), []
         for hit in response["results"]:  # a section can appear once per version
@@ -61,29 +92,20 @@ class RulesService:
             seen.add(section)
             results.append({
                 "section": section,
-                "citation": f"{rulebook} {section}",
+                "citation": f"{rulebook or ''} {section}".strip(),
+                "rulebook": rulebook or "",
                 "heading": clean_html((hit.get("headings") or {}).get("section")),
                 "excerpt": cut(clean_html(hit.get("full_text_excerpt")), self._config.text_max_chars),
             })
-        # No record_id on purpose: a search excerpt cannot be cited, only get_rule text can
-        return {
-            "source": "eCFR search",
-            "rulebook": rulebook,
-            "as_of": date_used,
-            "total_matches": response["meta"]["total_count"],
-            "results": results[:SEARCH_RESULTS],
-            "stale": stale,
-            "note": "Excerpts only help find sections. Read a section with get_rule before relying on it.",
-        }
+        return results[:SEARCH_RESULTS]
 
     def get_rule(self, section: str, as_of: str | None = None) -> dict:
         match = SECTION.match(section.strip())
         if not match:
             raise ToolInputError(
-                "section must look like 52.243-4 or 36.209 (FAR) or 852.236-71 (VAAR)."
+                "section must look like 52.243-4 or 36.209 (FAR), 852.236-71 (VAAR) or 252.236-7000 (DFARS)."
             )
         number = f"{match.group(1)}.{match.group(2)}" + (f"-{match.group(3)}" if match.group(3) else "")
-        rulebook = rulebook_of(int(match.group(1)))
         date_used = self._date(as_of)
 
         try:
@@ -94,11 +116,12 @@ class RulesService:
         except ApiError as error:
             if error.status == 404:
                 raise ToolInputError(
-                    f"{rulebook} {number} was not found as of {date_used}. It may not exist, "
+                    f"Section {number} was not found as of {date_used}. It may not exist, "
                     "may have been removed, or may not have existed yet. Try search_rules."
                 ) from error
             raise
-        heading, text, citation = self._parse(payload["xml"], rulebook, number)
+        parsed = self._parse(payload["xml"])
+        heading, text, citation = parsed.heading, parsed.text, parsed.citation
         limit = self._config.rule_max_chars
         return {
             "record_id": f"ecfr:{number}:{date_used}",
@@ -116,8 +139,7 @@ class RulesService:
 
     def _date(self, as_of: str | None) -> str:
         """The date to read the rules as of: the one asked for, never later than eCFR has."""
-        latest, _, _ = self._cache.get("ecfr:latest-date", lambda: {"date": self._source.latest_date()})
-        latest = latest["date"]
+        latest = self._latest_date()
         if as_of is None:
             return latest
         try:
@@ -127,6 +149,10 @@ class RulesService:
         if asked < EARLIEST:
             raise ToolInputError(f"as_of must be {EARLIEST.isoformat()} or later.")
         return min(asked.isoformat(), latest)
+
+    def _latest_date(self) -> str:
+        latest, _, _ = self._cache.get("ecfr:latest-date", lambda: {"date": self._source.latest_date()})
+        return latest["date"]
 
     def _effective_from(self, number: str, date_used: str) -> str | None:
         """When the wording in force on that date was adopted. Nice to have, so failures are quiet."""
@@ -140,35 +166,9 @@ class RulesService:
         return max(dates) if dates else None
 
     @staticmethod
-    def _collect(element: ET.Element, paragraphs: list[str]) -> None:
-        """One line per paragraph. Inline tags (italics etc.) stay inside their paragraph."""
-        blocks = [child for child in element if child.tag not in INLINE_TAGS]
-        if element.tag == "HEAD":
-            return  # returned separately
-        if not blocks:
-            text = " ".join("".join(element.itertext()).split())
-            if text:
-                paragraphs.append(text)
-            return
-        own = " ".join((element.text or "").split())
-        if own:
-            paragraphs.append(own)
-        for child in element:
-            RulesService._collect(child, paragraphs)
-
-    @staticmethod
-    def _parse(xml: str, rulebook: str, number: str) -> tuple[str, str, str]:
+    def _parse(xml: str) -> ParsedSection:
         try:
             root = ET.fromstring(xml.strip())
         except ET.ParseError as error:
             raise ApiError("eCFR returned text that is not valid XML") from error
-        heading = " ".join("".join(root.find("HEAD").itertext()).split()) if root.find("HEAD") is not None else ""
-        paragraphs: list[str] = []
-        for child in root:
-            RulesService._collect(child, paragraphs)
-        citation = f"{rulebook} {number}"
-        try:
-            citation = json.loads(root.get("hierarchy_metadata", "{}")).get("alternate_reference") or citation
-        except ValueError:
-            pass
-        return heading, "\n".join(paragraphs), citation
+        return parse_section(root)

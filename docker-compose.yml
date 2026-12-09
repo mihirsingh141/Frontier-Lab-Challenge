@@ -10,8 +10,11 @@ services:
       # Inside Compose the database is reached by its service name
       CHECKPOINTER: postgres
       POSTGRES_HOST: postgres
+      OPENSEARCH_HOST: opensearch
     depends_on:
       postgres:
+        condition: service_healthy
+      opensearch:
         condition: service_healthy
     ports:
       # Bound to localhost: the API has no authentication
@@ -48,5 +51,26 @@ services:
       retries: 10
     restart: unless-stopped
 
+  opensearch:
+    # Rules search: keyword (BM25) and vector search in one index
+    image: opensearchproject/opensearch:2.19.1
+    environment:
+      discovery.type: single-node
+      # Local development only: no login or TLS. Turn the security plugin on for real use.
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
 volumes:
   postgres_data:
+  opensearch_data:

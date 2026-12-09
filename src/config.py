@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     checkpointer: str = "memory"
     # Overrides postgres.host from config.yaml (Compose reaches it by service name)
     postgres_host: str | None = None
+    # Same idea for the rules search service
+    opensearch_host: str | None = None
 
 
 class PostgresConfig(BaseModel):
@@ -48,6 +50,26 @@ class IngestionConfig(BaseModel):
     # After the first pass, how many more times to go over awards that still failed
     award_retry_rounds: int = 3
     timeout_seconds: PositiveFloat = 30
+
+
+class SearchConfig(BaseModel):
+    """Rules search: OpenSearch holds keyword (BM25) and vector search in one index."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    host: str = "127.0.0.1"
+    port: PositiveInt = 9200
+    index: str = "rules"
+    embedding_model: str = "text-embedding-3-small"
+    embedding_dimensions: PositiveInt = 1536
+    # How much each side counts when the two scores are combined
+    keyword_weight: PositiveFloat = 0.4
+    vector_weight: PositiveFloat = 0.6
+    chunk_chars: PositiveInt = 1500  # long sections are split so matches stay precise
+    # eCFR takes seconds per request, so parts are fetched in parallel, but it answers
+    # 429 (too many requests) when pushed: 8 workers at 4 requests/second was too much
+    fetch_workers: PositiveInt = 4
+    fetch_requests_per_second: PositiveFloat = 2
 
 
 class ToolsConfig(BaseModel):
@@ -79,6 +101,7 @@ class AppConfig(BaseModel):
     postgres: PostgresConfig
     ingestion: IngestionConfig = IngestionConfig()
     tools: ToolsConfig = ToolsConfig()
+    search: SearchConfig = SearchConfig()
 
 
 def load_app_config(path: Path = CONFIG_PATH) -> AppConfig:
