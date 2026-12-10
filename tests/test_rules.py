@@ -109,8 +109,11 @@ class FakeLexical(BaseLexicalStore):
     def count(self):
         return len(self.docs)
 
-    def values(self, field):
+    def values(self, field, filters=None):
         return list(self.books)
+
+    def fetch(self, filters, limit, sort=None):
+        return []
 
 
 class FakeVector(BaseVectorStore):
@@ -250,11 +253,13 @@ def test_indexer_embeds_heading_with_text_and_survives_a_bad_part():
 def test_each_analyst_gets_only_its_own_tools():
     from types import SimpleNamespace
     tools = [SimpleNamespace(name=n) for n in
-             ["get_award", "get_award_transactions", "execute_sql", "search_rules", "get_rule"]]
+             ["get_award", "get_award_transactions", "execute_sql", "search_rules", "get_rule",
+              "list_documents", "search_documents", "read_document_pages"]]
     agents = {a["name"]: a for a in build_subagents(model=None, tools=tools, use_skills=True)}
     assert {t.name for t in agents["spending-analyst"]["tools"]} == {"get_award", "get_award_transactions", "execute_sql"}
     assert {t.name for t in agents["rules-analyst"]["tools"]} == {"search_rules", "get_rule"}
-    assert agents["document-analyst"]["tools"] == []
+    assert {t.name for t in agents["document-analyst"]["tools"]} == {
+        "list_documents", "search_documents", "read_document_pages"}
     assert agents["rules-analyst"]["skills"] == ["/rules/"]
 
 

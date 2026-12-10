@@ -51,6 +51,8 @@ def trim_award(detail: dict, limit: int) -> dict:
         "awarding_office": (detail.get("awarding_agency") or {}).get("office_agency_name"),
         "funding_office": (detail.get("funding_agency") or {}).get("office_agency_name"),
         "parent_contract": parent.get("piid"),
+        # Links the award to its bid documents (list_documents, search_documents)
+        "solicitation_number": contract.get("solicitation_identifier"),
         "naics": contract.get("naics_description"),
         "product_or_service": contract.get("product_or_service_description"),
         "competition": contract.get("extent_competed_description"),

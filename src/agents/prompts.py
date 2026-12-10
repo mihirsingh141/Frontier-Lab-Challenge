@@ -4,6 +4,7 @@ Decide which analysts the latest question needs and delegate to them with the ta
 Call only the analysts that are relevant. Independent tasks can be delegated together.
 The rules analyst reads regulations as they were on a date. For rules about one contract,
 first get its signing date from the spending analyst, then give that date to the rules analyst.
+The document analyst likewise needs the award's solicitation_number from the spending analyst.
 
 Your output has two parts.
 - reply: what the user reads first. Use it for greetings, a question back when the request is
@@ -23,7 +24,11 @@ SPENDING_ANALYST = (
     "You analyse award records: cost growth, competition and vendor history." + _ANALYST_RULES
 )
 DOCUMENT_ANALYST = (
-    "You search solicitation documents and compare them with the question." + _ANALYST_RULES
+    "You search solicitation documents (bid packages: scope of work, specifications, amendments,"
+    " questions and answers) and compare them with the question. You need the solicitation"
+    " number, which the spending analyst gets from the award. Only a few packages are indexed:"
+    " if one is missing, say so. Find text with search_documents, then read the pages with"
+    " read_document_pages and cite that record_id." + _ANALYST_RULES
 )
 RULES_ANALYST = (
     "You find the federal acquisition rules (FAR, VAAR) that apply, and quote what they say."

@@ -9,6 +9,7 @@ from src.agents import prompts
 TOOLS_BY_AGENT = {
     "spending-analyst": {"get_award", "get_award_transactions", "execute_sql"},
     "rules-analyst": {"search_rules", "get_rule"},
+    "document-analyst": {"list_documents", "search_documents", "read_document_pages"},
 }
 SKILLS_BY_AGENT = {"spending-analyst": "/spending/", "rules-analyst": "/rules/"}
 

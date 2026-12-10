@@ -39,8 +39,16 @@ class OpenSearchLexicalStore(BaseLexicalStore):
     def count(self) -> int:
         return self._client.count(index=self._alias)["count"]
 
-    def values(self, field: str) -> list[str]:
+    def values(self, field: str, filters: dict[str, str | int] | None = None) -> list[str]:
         response = self._client.search(index=self._alias, body={
-            "size": 0, "aggs": {"v": {"terms": {"field": f"metadata.{field}", "size": 200}}},
+            "size": 0, "query": {"bool": {"filter": metadata_filters(filters)}},
+            "aggs": {"v": {"terms": {"field": f"metadata.{field}", "size": 500}}},
         })
         return sorted(b["key"] for b in response["aggregations"]["v"]["buckets"])
+
+    def fetch(self, filters: dict[str, str | int], limit: int, sort: str | None = None) -> list[StoreHit]:
+        body: dict = {"size": limit, "query": {"bool": {"filter": metadata_filters(filters)}}}
+        if sort:
+            body["sort"] = [{f"metadata.{sort.lstrip('-')}": "desc" if sort.startswith("-") else "asc"}]
+        hits = self._client.search(index=self._alias, body=body)["hits"]["hits"]
+        return [to_hit({**h, "_score": h.get("_score") or 0.0}) for h in hits]

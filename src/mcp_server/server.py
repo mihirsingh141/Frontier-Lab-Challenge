@@ -1,4 +1,4 @@
-"""The MCP server: three read-only tools, run as a subprocess by the agent's MCP client.
+"""The MCP server: read-only tools, run as a subprocess by the agent's MCP client.
 
 Tool descriptions are what the model reads to choose a tool, so they say what each
 returns and when to prefer it.
@@ -14,9 +14,11 @@ from mcp.types import ToolAnnotations
 from src.config import AppConfig, Settings, load_app_config, settings
 from src.ingest.awards.source import USAspendingSource
 from src.mcp_server.services.award_service import AwardService
+from src.mcp_server.services.document_service import DocumentService
 from src.mcp_server.errors import ToolInputError
 from src.mcp_server.services.rules_service import RulesService
 from src.mcp_server.services.sql_service import SqlService
+from src.ingest.documents.index import HybridDocumentLibrary
 from src.ingest.rules.index import HybridRuleIndex
 from src.ingest.rules.source import EcfrSource
 from src.utils.embeddings import create_embedder
@@ -29,7 +31,9 @@ from src.utils.store.vector_store import create_vector_store
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=True)
 
 
-def build_server(awards: AwardService, sql: SqlService, rules: RulesService) -> FastMCP:
+def build_server(
+    awards: AwardService, sql: SqlService, rules: RulesService, documents: DocumentService
+) -> FastMCP:
     """Services are passed in (not built here) so tests can use fakes."""
     server = FastMCP("contract-review")
 
@@ -89,6 +93,35 @@ def build_server(awards: AwardService, sql: SqlService, rules: RulesService) -> 
         Cite the returned record_id for any claim about what the regulation says."""
         return guarded(lambda: rules.get_rule(section, as_of))
 
+    @server.tool(annotations=READ_ONLY)
+    def list_documents(solicitation_number: str) -> dict:
+        """List the files in one solicitation's bid package from SAM.gov: file name, document
+        type (solicitation, specification, amendment, qa, drawing, wage_rates, form, other),
+        posted date, page count and whether its text could be read. The solicitation number
+        comes from get_award (solicitation_number), e.g. 36C26124R0053. Only a few packages are
+        indexed; the error lists them. Use exact file names from here in read_document_pages."""
+        return guarded(lambda: documents.list_documents(solicitation_number))
+
+    @server.tool(annotations=READ_ONLY)
+    def search_documents(query: str, solicitation_number: str | None = None, doc_type: str | None = None) -> dict:
+        """Find passages in solicitation bid documents (scope of work, specifications,
+        amendments, questions and answers) that match a question, using keyword and semantic
+        search together. solicitation_number limits it to one package; doc_type to one kind of
+        file, e.g. amendment for what changed before award. Returns file, page and a short
+        excerpt, to find text only: these results cannot be cited, so read the page with
+        read_document_pages first."""
+        return guarded(lambda: documents.search(query, solicitation_number, doc_type))
+
+    @server.tool(annotations=READ_ONLY)
+    def read_document_pages(
+        solicitation_number: str, file_name: str, first_page: int, last_page: int | None = None
+    ) -> dict:
+        """Read the full text of pages first_page to last_page (at most 5) of one bid document,
+        for example the pages around a search_documents hit. file_name must be exact (from
+        list_documents or search_documents). Long reads are cut (see truncated).
+        Cite the returned record_id for any claim about what the document says."""
+        return guarded(lambda: documents.read_pages(solicitation_number, file_name, first_page, last_page))
+
     return server
 
 
@@ -113,7 +146,13 @@ def build_default_server(app_settings: Settings, config: AppConfig) -> FastMCP:
         create_embedder(app_settings, config), config.rules_search,
     )
     rules = RulesService(EcfrSource(ecfr), index, backend.cache(), config.tools)
-    return build_server(awards, sql, rules)
+    library = HybridDocumentLibrary(
+        create_lexical_store(app_settings, config, config.documents.lexical_index),
+        create_vector_store(app_settings, config, config.documents.vector_index),
+        create_embedder(app_settings, config), config.rules_search.rrf_k,
+    )
+    documents = DocumentService(library, config.tools)
+    return build_server(awards, sql, rules, documents)
 
 
 def main() -> None:

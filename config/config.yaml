@@ -29,6 +29,10 @@ tools:
   text_max_chars: 300  # longer free text from records is cut
   max_transactions: 200
   rule_max_chars: 8000  # longest regulation text returned
+  document_search_results: 8
+  document_excerpt_chars: 500  # of each document search hit
+  document_max_pages: 5  # most pages read_document_pages returns in one call
+  document_max_chars: 12000  # most text it returns in one call
 
 # Local development database. This password is committed on purpose, so use it nowhere else.
 # docker-compose.yml repeats these values (it cannot read this file); a test keeps them equal.

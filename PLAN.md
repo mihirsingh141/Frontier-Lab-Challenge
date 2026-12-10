@@ -50,7 +50,7 @@ FastAPI  ->  review graph:  Orchestrator  ->  Verifier (code)  ->  Report
 | `execute_sql` | Postgres, role `agent_readonly`: SELECT on the `agent` views only, read-only sessions, 5s timeout, 50-row cap | Built |
 | `get_vendor_history` | USAspending API | Planned |
 | `search_rules`, `get_rule` | `search_rules`: hybrid keyword + semantic search over all of Title 48 (OpenSearch). `get_rule`: exact text from eCFR as of a date. Only `get_rule` text can be cited. | Built |
-| `search_documents`, `get_passage` | Document index | Planned |
+| `list_documents`, `search_documents`, `read_document_pages` | Document index (OpenSearch), read-only. List a bid package, search it (hybrid, filter by solicitation and document type), read up to 5 pages. Only `read_document_pages` text can be cited. `get_award` returns the solicitation number that links an award to its package. | Built |
 
 Safety of `execute_sql` rests on the database role, not on checking the query text.
 

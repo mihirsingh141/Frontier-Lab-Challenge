@@ -28,8 +28,13 @@ class BaseLexicalStore(ABC):
     def count(self) -> int: ...
 
     @abstractmethod
-    def values(self, field: str) -> list[str]:
+    def values(self, field: str, filters: dict[str, str | int] | None = None) -> list[str]:
         """Distinct values of one metadata field, for example every rulebook."""
+
+    @abstractmethod
+    def fetch(self, filters: dict[str, str | int], limit: int, sort: str | None = None) -> list[StoreHit]:
+        """Documents whose metadata equals `filters`, with no query. `sort` names a metadata
+        field to order by; a leading "-" means descending (e.g. "-page")."""
 
 
 def register_lexical_store(name: str) -> Callable[[type[BaseLexicalStore]], type[BaseLexicalStore]]:

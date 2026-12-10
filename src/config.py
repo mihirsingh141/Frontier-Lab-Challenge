@@ -144,6 +144,10 @@ class ToolsConfig(BaseModel):
     text_max_chars: PositiveInt = 300
     max_transactions: PositiveInt = 200
     rule_max_chars: PositiveInt = 8000  # one regulation section, longer is cut
+    document_search_results: PositiveInt = 8
+    document_excerpt_chars: PositiveInt = 500  # of each search hit
+    document_max_pages: PositiveInt = 5  # read_document_pages returns at most this many pages
+    document_max_chars: PositiveInt = 12000  # and at most this much text in all
     ecfr_base_url: str = "https://www.ecfr.gov/api"
 
 
