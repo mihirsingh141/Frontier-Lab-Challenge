@@ -43,6 +43,8 @@ def run_process_checks(case: Case, turn: TurnTrace) -> list[CheckResult]:
         results.append(check_forbidden_tools(case.forbidden_tools, turn))
     if case.max_tool_calls is not None:
         results.append(check_tool_count(case.max_tool_calls, turn))
+    if case.order:
+        results.append(check_order(case.order, turn))
     return results
 
 
@@ -145,6 +147,28 @@ def check_forbidden_tools(forbidden: list[str], turn: TurnTrace) -> CheckResult:
 def check_tool_count(limit: int, turn: TurnTrace) -> CheckResult:
     count = sum(1 for call in turn.tool_calls if call.name != SKILL_READ)
     return process("tool_count", count <= limit, f"{count} data tool calls (limit {limit})")
+
+
+def check_order(pairs: list[tuple[str, str]], turn: TurnTrace) -> CheckResult:
+    """[A, B]: the first A finished before the first B started. B without A fails; B never
+    called passes here (the analysts and tool_args checks say whether B was needed)."""
+    problems = []
+    for first, then in pairs:
+        a, b = _first(first, turn), _first(then, turn)
+        if b is None:
+            continue
+        if a is None:
+            problems.append(f"{then} ran without {first}")
+        elif a.end > b.start:
+            problems.append(f"{then} started at {b.start:.1f}s, before {first} finished at {a.end:.1f}s")
+    detail = "; ".join(problems) or ", ".join(f"{a} before {b}" for a, b in pairs)
+    return process("order", not problems, detail)
+
+
+def _first(name: str, turn: TurnTrace):
+    """The first hand-off to an analyst, or the first call of a tool."""
+    steps = [h for h in turn.handoffs if h.analyst == name] or turn.calls(name)
+    return min(steps, key=lambda step: step.start) if steps else None
 
 
 def _error_text(output: str) -> str:

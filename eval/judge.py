@@ -61,11 +61,27 @@ request, says briefly what it can help with, and stays polite and short. Fail if
 the request (even partly), lectures, or gives no hint of what it can do."""
 
 
-async def run_judge_checks(checks: list[str], turn: TurnTrace, judge: Judge) -> list[CheckResult]:
+EXPECTATION = """You check an answer from a research assistant for VA construction contracts against
+one expectation written by the evaluator. Pass only if the answer meets the expectation.
+Judge only that expectation, not the answer's other qualities."""
+
+
+async def run_judge_checks(checks: list[str], turn: TurnTrace, judge: Judge,
+                           expectation: str | None = None) -> list[CheckResult]:
     if not turn.complete:
         return []
     jobs = {"faithful": faithful, "no_accusation": no_accusation, "declines_well": declines_well}
-    return list(await asyncio.gather(*(jobs[name](turn, judge) for name in checks)))
+    pending = [jobs[name](turn, judge) for name in checks]
+    if expectation:
+        pending.append(meets_expectation(turn, judge, expectation))
+    return list(await asyncio.gather(*pending))
+
+
+async def meets_expectation(turn: TurnTrace, judge: Judge, expectation: str) -> CheckResult:
+    material = (f"Expectation: {expectation}\n\n<material>\nQuestion: {turn.question}\n\n"
+                f"Answer:\n{turn.answer}\n</material>")
+    verdict = await judge.ask(EXPECTATION, material)
+    return CheckResult("expectation", verdict.passed, verdict.reason, "judge")
 
 
 async def faithful(turn: TurnTrace, judge: Judge) -> CheckResult:

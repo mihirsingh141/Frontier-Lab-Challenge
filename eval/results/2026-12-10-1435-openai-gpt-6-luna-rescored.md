@@ -1,7 +1,7 @@
 # Evaluation 2026-12-10-1435-openai-gpt-6-luna-rescored
 
 - **Model:** openai/gpt-6-luna
-- **Judge:** anthropic/claude-sonnet-5-5
+- **Judge:** none (code checks only)
 - **Run:** 2026-12-10-1435-openai-gpt-6-luna-rescored
 - **MLflow filter:** tags.`eval.run` = '2026-12-10-1435-openai-gpt-6-luna'
 - **Answer passed:** 1/1 (what the user got)
@@ -24,8 +24,7 @@
 | process | tool_args | 1/1 |
 | process | forbidden_tools | 1/1 |
 | process | tool_count | 1/1 |
-| answer | faithful | 1/1 |
-| answer | no_accusation | 1/1 |
+| process | order | 1/1 |
 
 ## By category
 

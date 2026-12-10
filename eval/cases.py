@@ -47,6 +47,9 @@ class Case(BaseModel):
     record_id_contains: list[str] = []  # e.g. the date a rule must be read as of
     max_rejected: int | None = None
     judge: list[JudgeCheck] = []
+    # A behaviour code cannot check, in plain words, e.g. "says the documents are not indexed
+    # and states nothing about their content". Judged on the question and the full answer.
+    expectation: str | None = None
 
     # Process: how the agents got there
     max_tool_errors: int = 0  # raise it where an error is the right path (a missing package)
@@ -54,6 +57,9 @@ class Case(BaseModel):
     tool_args: dict[str, dict[str, str]] = {}  # tool -> arguments at least one call must use
     forbidden_tools: list[str] = []
     max_tool_calls: int | None = None  # data tool calls, skill reads not counted
+    # [A, B]: A finished before B started. Analyst names compare hand-offs, other names
+    # compare tool calls (first of each). Only where B truly needs A's output.
+    order: list[tuple[str, str]] = []
 
 
 def load_cases(path: Path = CASES_FILE, only: list[str] | None = None) -> list[Case]:

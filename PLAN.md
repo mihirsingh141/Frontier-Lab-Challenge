@@ -18,7 +18,7 @@ This assistant answers questions about VA construction contracts and assembles c
 
 **Left for the brief:**
 
-1. **Evaluation set: framework built, cases to write.** `eval/run.py` runs cases, scores each turn from its MLflow trace (code checks + LLM judge) and writes results; 1 of about 20 cases written.
+1. **Evaluation set: 22 cases written, first full run next.** `eval/run.py` runs cases, scores each turn from its MLflow trace (answer and process checks in code, plus an LLM judge) and writes results. Injection is tested only through the question (no planted document).
 2. **Verifier agent:** a model that judges each finding and the reply against the cited records (binary pass/fail). Only the citation check runs today.
 3. **Scope rule:** built 2026-12-10 (prompt only); to be measured in the evaluation.
 4. **Token budget per turn:** not built (a step limit and per-call token caps are).
@@ -161,7 +161,7 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 | Step limit (40 per agent run), per-request timeouts, retries with backoff and jitter, stale cache when an API is down | Built |
 | Queue cap per conversation, Stop, turns that survive a closed tab | Built |
 | Token limit per turn | Not built |
-| About 20 golden cases (figures, citations, hand-offs, refusals, planted injection); compare models | Framework built and run end to end (1 case, passed on gpt-6-luna, judged by Sonnet); remaining cases next |
+| About 20 golden cases (figures, citations, hand-offs, refusals, planted injection); compare models | 22 cases written (`eval/cases.yaml`), answer and process scored apart; first full run next |
 | Trace of every agent step, tool call, latency and token count (MLflow) | Built |
 | Live progress in the UI (hand-offs, tool calls, verifier) | Built |
 

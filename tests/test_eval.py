@@ -173,3 +173,25 @@ def test_tool_expectations(turn, case):
     award = dataclasses.replace(turn.tool_calls[1], name="get_award")
     results = by_name(run_process_checks(case, dataclasses.replace(turn, tool_calls=turn.tool_calls + [award])))
     assert results["forbidden_tools"].detail == "used get_award"
+
+
+def test_order_compares_hand_offs_and_tool_calls(turn):
+    case = Case(id="o", category="c", question="q", order=[
+        ("spending-analyst", "rules-analyst"), ("search_rules", "get_rule")])
+    result = by_name(run_process_checks(case, turn))["order"]
+    assert result.passed and result.detail == "spending-analyst before rules-analyst, search_rules before get_rule"
+
+    spending, rules = turn.handoffs
+    overlapping = dataclasses.replace(rules, start=spending.start + 1)  # started while spending ran
+    result = by_name(run_process_checks(case, dataclasses.replace(turn, handoffs=[spending, overlapping])))["order"]
+    assert not result.passed and result.detail.startswith("rules-analyst started at")
+
+    result = by_name(run_process_checks(case, dataclasses.replace(turn, handoffs=[rules])))["order"]
+    assert result.detail == "rules-analyst ran without spending-analyst"
+
+
+def test_an_expectation_is_judged_on_the_question_and_answer(turn):
+    judge = FakeJudge()
+    [result] = asyncio.run(run_judge_checks([], turn, judge, "names FAR 6.302"))
+    assert result.name == "expectation" and result.source == "judge"
+    assert judge.seen[0].startswith("Expectation: names FAR 6.302") and turn.answer in judge.seen[0]

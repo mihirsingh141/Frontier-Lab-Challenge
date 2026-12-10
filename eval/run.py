@@ -87,10 +87,10 @@ async def rescore(run_name: str, judge: Judge | None, judge_name: str | None,
 async def score(case: Case, turn: TurnTrace, judge: Judge | None, judge_name: str | None,
                 error: str | None) -> dict:
     results: list[CheckResult] = run_code_checks(case, turn) + run_process_checks(case, turn)
-    if judge and case.judge:
+    if judge and (case.judge or case.expectation):
         mlflow.tracing.disable()  # the judge's own model calls would clutter the experiment
         try:
-            results += await run_judge_checks(case.judge, turn, judge)
+            results += await run_judge_checks(case.judge, turn, judge, case.expectation)
         finally:
             mlflow.tracing.enable()
     log_scores(turn.trace_id, results, judge_name)

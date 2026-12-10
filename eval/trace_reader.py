@@ -35,6 +35,8 @@ class ToolCall:
     output: str  # the text the tool returned (MCP tools return JSON text)
     ok: bool
     seconds: float
+    start: float  # seconds from the start of the turn
+    end: float
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,8 @@ class Handoff:
     result: str  # the analyst's JSON report, or the failure message
     ok: bool
     seconds: float
+    start: float  # seconds from the start of the turn
+    end: float
 
 
 @dataclass(frozen=True)
@@ -90,6 +94,9 @@ def read_turn(trace: Trace) -> TurnTrace:
     state = root.outputs if isinstance(root.outputs, dict) else {}
     handoffs, tool_calls, models, model_calls = [], [], [], 0
 
+    def at(ns: int) -> float:
+        return (ns - root.start_time_ns) / 1e9
+
     for span in spans:
         if span.span_type == SpanType.CHAT_MODEL:
             model_calls += 1
@@ -106,6 +113,7 @@ def read_turn(trace: Trace) -> TurnTrace:
                     analyst=inputs.get("subagent_type", "unknown"),
                     task=inputs.get("description", ""),
                     result=output, ok=ok, seconds=_seconds(span),
+                    start=at(span.start_time_ns), end=at(span.end_time_ns),
                 ))
             else:
                 metadata = span.get_attribute("metadata") or {}
@@ -113,6 +121,7 @@ def read_turn(trace: Trace) -> TurnTrace:
                     agent=_agent(span), handoff_id=metadata.get("lc_subagent_tool_call_id"),
                     name=span.name, inputs=inputs,
                     output=output, ok=ok, seconds=_seconds(span),
+                    start=at(span.start_time_ns), end=at(span.end_time_ns),
                 ))
 
     return TurnTrace(
