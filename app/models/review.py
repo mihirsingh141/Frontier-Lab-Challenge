@@ -2,7 +2,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from src.models import Finding
+from src.models import Finding, Source
 
 
 class ReviewRequest(BaseModel):
@@ -16,4 +16,5 @@ class ReviewResponse(BaseModel):
     conversation_id: UUID
     answer: str
     findings: list[Finding] = []
+    sources: list[Source] = []  # what the answer's [n] markers point to
     rejected_count: int = 0

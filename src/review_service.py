@@ -26,13 +26,12 @@ class ReviewService:
         config = {"configurable": {"thread_id": conversation_id}}
         state = await self._graph.ainvoke(new_turn(question), config)
         result = ReviewResult(
-            answer=state["answer"], findings=state["verified"], rejected=state["rejected"]
+            answer=state["answer"], findings=state["verified"], rejected=state["rejected"],
+            sources=state["sources"],
         )
         if self._conversations is not None:
             try:
-                await self._conversations.add_turn(
-                    conversation_id, question, result.answer, result.findings, len(result.rejected)
-                )
+                await self._conversations.add_turn(conversation_id, question, result)
             except Exception:
                 # The agent already remembers this turn; losing it from the list is not worth
                 # failing an answer that took minutes

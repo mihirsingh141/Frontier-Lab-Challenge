@@ -8,7 +8,7 @@ sources. It is opened with the checkpointer and uses the same backend, so the tw
 from abc import ABC, abstractmethod
 from datetime import UTC, datetime
 
-from src.models import ConversationSummary, ConversationTurn, Finding
+from src.models import ConversationSummary, ConversationTurn, ReviewResult
 
 TITLE_CHARS = 80
 
@@ -20,9 +20,7 @@ def make_title(question: str) -> str:
 
 class ConversationStore(ABC):
     @abstractmethod
-    async def add_turn(
-        self, conversation_id: str, question: str, answer: str, findings: list[Finding], rejected_count: int
-    ) -> None:
+    async def add_turn(self, conversation_id: str, question: str, result: ReviewResult) -> None:
         """Save one finished turn. The first turn creates the conversation, titled by its question."""
 
     @abstractmethod
@@ -41,11 +39,11 @@ class MemoryConversationStore(ConversationStore):
         self._titles: dict[str, str] = {}
         self._turns: dict[str, list[ConversationTurn]] = {}
 
-    async def add_turn(self, conversation_id, question, answer, findings, rejected_count) -> None:
+    async def add_turn(self, conversation_id: str, question: str, result: ReviewResult) -> None:
         self._titles.setdefault(conversation_id, make_title(question))
         self._turns.setdefault(conversation_id, []).append(ConversationTurn(
-            question=question, answer=answer, findings=findings,
-            rejected_count=rejected_count, created_at=datetime.now(UTC),
+            question=question, answer=result.answer, findings=result.findings, sources=result.sources,
+            rejected_count=len(result.rejected), created_at=datetime.now(UTC),
         ))
 
     async def recent(self, limit: int) -> list[ConversationSummary]:

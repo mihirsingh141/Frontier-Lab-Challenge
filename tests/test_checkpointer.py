@@ -10,7 +10,7 @@ from src.agents.orchestrator import Orchestrator
 from src.agents.verifier import CitationVerifier
 from src.config import CONFIG_PATH, Settings, load_app_config
 from src.errors import ConfigError
-from src.models import Citation, Finding, InvestigationResult
+from src.models import Citation, Finding, InvestigationResult, Rejection, ReviewResult, Source
 from src.review_service import ReviewService
 from src.utils.checkpointer import create_checkpointer_provider
 
@@ -87,8 +87,10 @@ def test_conversation_list_survives_a_restart_in_postgres():
 
     async def go():
         async with create_checkpointer_provider(Settings(), config_with("postgres")).open() as storage:
-            await storage.conversations.add_turn(conversation, "First   question\nabout X", "a1", [finding], 1)
-            await storage.conversations.add_turn(conversation, "second", "a2", [], 0)
+            first = ReviewResult(answer="a1", findings=[finding], rejected=[Rejection(finding=finding, reason="x")],
+                                 sources=[Source(number=1, record_id="r1", kind="other", label="Record one")])
+            await storage.conversations.add_turn(conversation, "First   question\nabout X", first)
+            await storage.conversations.add_turn(conversation, "second", ReviewResult(answer="a2", findings=[], rejected=[]))
         # A fresh pool, like a restarted API
         async with create_checkpointer_provider(Settings(), config_with("postgres")).open() as storage:
             listed = [c for c in await storage.conversations.recent(200) if c.id == conversation]
@@ -103,6 +105,7 @@ def test_conversation_list_survives_a_restart_in_postgres():
     assert [(t.question, t.answer, t.rejected_count) for t in turns] == [
         ("First   question\nabout X", "a1", 1), ("second", "a2", 0)]
     assert turns[0].findings == [finding] and missing is None
+    assert [s.label for s in turns[0].sources] == ["Record one"]
 
 
 def test_each_review_turn_is_added_to_the_conversation_list():
@@ -117,6 +120,7 @@ def test_each_review_turn_is_added_to_the_conversation_list():
     turns = asyncio.run(store.turns("c1"))
     assert [t.question for t in turns] == ["first", "second"]
     assert [f.claim for f in turns[0].findings] == ["first"]
+    assert [s.record_id for s in turns[0].sources] == ["r1"]
 
 
 def test_a_failed_save_does_not_lose_the_answer():

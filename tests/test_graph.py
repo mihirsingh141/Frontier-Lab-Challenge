@@ -5,7 +5,7 @@ import pytest
 from src.agents.graph import build_report, build_review_graph
 from src.agents.orchestrator import Orchestrator
 from src.agents.verifier import CitationVerifier, CompositeVerifier, FigureVerifier
-from src.models import Citation, Finding, InvestigationResult
+from src.models import Citation, Finding, InvestigationResult, Source
 from src.review_service import ReviewService
 from src.utils.checkpointer.memory_checkpointer import build_memory_saver
 
@@ -89,9 +89,10 @@ def test_conversations_are_isolated():
 
 def test_report_shows_reply_then_verified_claims():
     claim = Finding(claim="Obligated 5", citations=[Citation(source="s", record_id="r1")])
-    assert build_report("Here is what I found.", [claim]) == "Here is what I found.\n\n- Obligated 5 [r1]"
-    assert build_report("Hello! Which contract?", []) == "Hello! Which contract?"
-    assert build_report("", []) == "No supported findings."
+    sources = [Source(number=1, record_id="r1", kind="other", label="r1")]
+    assert build_report("Here is what I found.", [claim], sources) == "Here is what I found.\n\n- Obligated 5 [1]"
+    assert build_report("Hello! Which contract?", [], []) == "Hello! Which contract?"
+    assert build_report("", [], []) == "No supported findings."
 
 
 def test_reply_with_unsupported_figures_is_dropped_but_claims_stay():

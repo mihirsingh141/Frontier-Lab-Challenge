@@ -1,12 +1,15 @@
 """Demo chat frontend. Talks to the API over HTTP only, never imports src/."""
 
 import os
+import re
 import time
 
 import httpx
 import streamlit as st
 
 API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
+# Source links are shown only for these sites (the API builds them; this is a second check)
+TRUSTED_LINKS = ("https://www.usaspending.gov/", "https://www.ecfr.gov/")
 EXAMPLES = [
     "How does the cost growth of VA contract 36C77624C0113 compare with similar-size awards?",
     "Show the modification history of contract 36C77624C0113.",
@@ -48,7 +51,7 @@ def open_conversation(conversation_id: str) -> None:
         note = f"{turn['rejected_count']} claim(s) failed verification and were left out" if turn["rejected_count"] else ""
         history += [
             {"role": "user", "text": turn["question"]},
-            {"role": "assistant", "text": turn["answer"], "sources": sources_of(turn["findings"]), "note": note},
+            {"role": "assistant", "text": turn["answer"], "sources": sources_of(turn), "note": note},
         ]
     st.session_state.history = history
     st.session_state.conversation_id = conversation_id
@@ -81,25 +84,56 @@ def sidebar() -> None:
                 st.session_state.pending = example
 
 
+def safe_markdown(text: str) -> str:
+    """Model output and record text are untrusted. Keep simple formatting (bold, lists) but
+    drop images and links, which could load or point anywhere. Streamlit already shows HTML
+    as text (unsafe_allow_html is off)."""
+    text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", text)  # image: keep only its alt text
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)  # link: keep only its text
+    text = re.sub(r"^\s*\[[^\]]+\]:\s*\S+.*$", "", text, flags=re.MULTILINE)  # [ref]: url
+    return text.replace("$", "\\$")  # Streamlit reads $...$ as maths, which garbles dollar amounts
+
+
+def plain(text: str) -> str:
+    """Show text exactly, with no Markdown meaning (for labels taken from records)."""
+    return re.sub(r"([\\`*_{}\[\]()#+\-.!|$<>~])", r"\\\1", text)
+
+
+def show_source(source: dict) -> None:
+    st.markdown(f"**[{source['number']}]** {plain(source['label'])}")
+    if source["kind"] == "query" and source.get("detail"):
+        st.code(source["detail"], language="sql")
+    elif source.get("detail"):
+        st.caption(plain(source["detail"]))
+    url = source.get("url") or ""
+    if url.startswith(TRUSTED_LINKS):
+        st.markdown(f"[Open the record]({url})")
+    st.caption(f"Record ID: {plain(source['record_id'])}")  # what the verifier checked
+
+
 def show(message: dict) -> None:
-    # st.text and st.code: model output and record text are untrusted, so never render
-    # them as markdown (no links, images or HTML from the data)
     with st.chat_message(message["role"]):
-        st.text(message["text"])
+        if message["role"] == "user":
+            st.text(message["text"])
+        else:
+            st.markdown(safe_markdown(message["text"]))
         if message.get("sources"):
             with st.expander(f"Sources ({len(message['sources'])})"):
                 for source in message["sources"]:
-                    st.code(source, language=None)
+                    show_source(source)
         if message.get("note"):
             st.caption(message["note"])
 
 
-def sources_of(findings: list[dict]) -> list[str]:
-    seen = {}
-    for finding in findings:
-        for citation in finding["citations"]:
-            seen[citation["record_id"]] = citation.get("url") or ""
-    return [f"{record_id}  {url}".strip() for record_id, url in seen.items()]
+def sources_of(body: dict) -> list[dict]:
+    """The API's numbered sources; turns saved before sources existed only have record IDs."""
+    if body.get("sources"):
+        return body["sources"]
+    record_ids = dict.fromkeys(c["record_id"] for f in body["findings"] for c in f["citations"])
+    return [
+        {"number": n, "record_id": r, "kind": "other", "label": r, "detail": "", "url": ""}
+        for n, r in enumerate(record_ids, start=1)
+    ]
 
 
 def ask(question: str) -> dict | None:
@@ -125,7 +159,7 @@ def ask(question: str) -> dict | None:
     note = f"{time.time() - started:.0f}s"
     if body["rejected_count"]:
         note += f" · {body['rejected_count']} claim(s) failed verification and were left out"
-    return {"role": "assistant", "text": body["answer"], "sources": sources_of(body["findings"]), "note": note}
+    return {"role": "assistant", "text": body["answer"], "sources": sources_of(body), "note": note}
 
 
 sidebar()

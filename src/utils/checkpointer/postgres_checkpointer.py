@@ -6,7 +6,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
-from src.models import ConversationSummary, ConversationTurn, Finding
+from src.models import ConversationSummary, ConversationTurn, ReviewResult
 from src.utils.checkpointer.base import BaseCheckpointerProvider, ChatStorage, register_checkpointer
 from src.utils.checkpointer.conversation_store import ConversationStore, make_title
 from src.utils.checkpointer.serializer import build_serializer
@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS chat.turns (
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (conversation_id, turn)
 );
+ALTER TABLE chat.turns ADD COLUMN IF NOT EXISTS sources jsonb NOT NULL DEFAULT '[]'
 """
 
 
@@ -48,9 +49,7 @@ class PostgresConversationStore(ConversationStore):
                 if statement.strip():
                     await db.execute(statement)
 
-    async def add_turn(
-        self, conversation_id: str, question: str, answer: str, findings: list[Finding], rejected_count: int
-    ) -> None:
+    async def add_turn(self, conversation_id: str, question: str, result: ReviewResult) -> None:
         async with self._pool.connection() as db, db.transaction():  # both rows or neither
             await db.execute(
                 """INSERT INTO chat.conversations (id, title) VALUES (%s, %s)
@@ -58,13 +57,16 @@ class PostgresConversationStore(ConversationStore):
                 (conversation_id, make_title(question)),
             )
             await db.execute(
-                """INSERT INTO chat.turns (conversation_id, turn, question, answer, findings, rejected_count)
-                   SELECT %(id)s, coalesce(max(turn), 0) + 1, %(question)s, %(answer)s, %(findings)s, %(rejected)s
+                """INSERT INTO chat.turns
+                       (conversation_id, turn, question, answer, findings, sources, rejected_count)
+                   SELECT %(id)s, coalesce(max(turn), 0) + 1, %(question)s, %(answer)s,
+                          %(findings)s, %(sources)s, %(rejected)s
                    FROM chat.turns WHERE conversation_id = %(id)s""",
                 {
-                    "id": conversation_id, "question": question, "answer": answer,
-                    "findings": Jsonb([f.model_dump(mode="json") for f in findings]),
-                    "rejected": rejected_count,
+                    "id": conversation_id, "question": question, "answer": result.answer,
+                    "findings": Jsonb([f.model_dump(mode="json") for f in result.findings]),
+                    "sources": Jsonb([s.model_dump(mode="json") for s in result.sources]),
+                    "rejected": len(result.rejected),
                 },
             )
 
@@ -89,7 +91,7 @@ class PostgresConversationStore(ConversationStore):
             if not found:
                 return None
             cursor = await db.execute(
-                """SELECT question, answer, findings, rejected_count, created_at
+                """SELECT question, answer, findings, sources, rejected_count, created_at
                    FROM chat.turns WHERE conversation_id = %s ORDER BY turn""",
                 (conversation_id,),
             )

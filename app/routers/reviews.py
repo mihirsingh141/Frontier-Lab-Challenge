@@ -25,5 +25,6 @@ async def create_review(
         raise HTTPException(502, "The review failed. See the API log.") from error
     return ReviewResponse(
         conversation_id=conversation_id,
-        answer=result.answer, findings=result.findings, rejected_count=len(result.rejected)
+        answer=result.answer, findings=result.findings, sources=result.sources,
+        rejected_count=len(result.rejected),
     )

@@ -43,10 +43,23 @@ class InvestigationResult(BaseModel):
     evidence: dict[str, str] = {}
 
 
+class Source(BaseModel):
+    """A cited record, described for a person. Built by code from the stored tool result,
+    never written by the model, so the label and link say what was really retrieved."""
+
+    number: int  # what the answer's [n] markers point to
+    record_id: str  # kept for audit: the exact record the verifier checked
+    kind: str  # award, modifications, query, rule, document or other
+    label: str  # e.g. "Award 36C24424C0031 · RBVETCO, LLC"
+    detail: str = ""  # e.g. "USAspending award record" or the SQL query
+    url: str = ""  # only links this code built from a known source
+
+
 class ReviewResult(BaseModel):
     answer: str
     findings: list[Finding]
     rejected: list[Rejection]
+    sources: list[Source] = []
 
 
 class ConversationSummary(BaseModel):
@@ -64,5 +77,6 @@ class ConversationTurn(BaseModel):
     question: str
     answer: str
     findings: list[Finding] = []
+    sources: list[Source] = []
     rejected_count: int = 0
     created_at: datetime

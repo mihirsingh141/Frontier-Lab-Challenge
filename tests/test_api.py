@@ -83,9 +83,9 @@ def store():
 def test_conversations_are_listed_newest_first_and_can_be_opened(store):
     first, second = str(uuid4()), str(uuid4())
     finding = Finding(claim="c", citations=[Citation(source="s", record_id="r1")])
-    asyncio.run(store.add_turn(first, "Review contract 36C26124C0093", "a1", [finding], 0))
-    asyncio.run(store.add_turn(second, "Another one", "b1", [], 2))
-    asyncio.run(store.add_turn(first, "And its amendments?", "a2", [], 0))
+    asyncio.run(store.add_turn(first, "Review contract 36C26124C0093", ReviewResult(answer="a1", findings=[finding], rejected=[])))
+    asyncio.run(store.add_turn(second, "Another one", ReviewResult(answer="b1", findings=[], rejected=[])))
+    asyncio.run(store.add_turn(first, "And its amendments?", ReviewResult(answer="a2", findings=[], rejected=[])))
 
     listed = client.get("/conversations").json()["conversations"]
     assert [(c["id"], c["title"], c["turns"]) for c in listed] == [

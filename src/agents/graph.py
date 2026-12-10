@@ -12,8 +12,9 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from src.agents.orchestrator import Orchestrator
+from src.agents.sources import number_sources
 from src.agents.verifier import Verifier
-from src.models import Finding, Rejection
+from src.models import Finding, Rejection, Source
 
 MAX_ATTEMPTS = 2  # first try plus one retry
 
@@ -30,21 +31,27 @@ class ReviewState(TypedDict):
     rejected: list[Rejection]  # from the latest attempt
     attempts: int
     answer: str
+    sources: list[Source]  # what the answer's [n] markers point to
 
 
 def new_turn(question: str) -> dict:
     # evidence and unreported are left out on purpose: the checkpointer keeps them
     return {
         "question": question, "reply": "", "findings": [], "verified": [],
-        "rejected": [], "attempts": 0, "answer": "",
+        "rejected": [], "attempts": 0, "answer": "", "sources": [],
     }
 
 
-def build_report(reply: str, verified: list[Finding]) -> str:
-    # Plain code: the checked reply, then verified claims only
-    bullets = "\n".join(
-        f"- {f.claim} [{', '.join(c.record_id for c in f.citations)}]" for f in verified
-    )
+def build_report(reply: str, verified: list[Finding], sources: list[Source]) -> str:
+    # Plain code: the checked reply, then verified claims only, each marked with the
+    # numbers of its sources (the full source list is returned alongside)
+    numbers = {s.record_id: s.number for s in sources}
+
+    def marks(finding: Finding) -> str:
+        cited = sorted({numbers[c.record_id] for c in finding.citations})
+        return ", ".join(str(n) for n in cited)
+
+    bullets = "\n".join(f"- {f.claim} [{marks(f)}]" for f in verified)
     parts = [part for part in (reply.strip(), bullets) if part]
     return "\n\n".join(parts) or "No supported findings."
 
@@ -73,8 +80,10 @@ def build_review_graph(
 
     def report(state: ReviewState) -> dict:
         reply = verifier.verify_reply(state["reply"], state["verified"], state["evidence"])
+        sources = number_sources(state["verified"], state["evidence"])
         return {
-            "answer": build_report(reply, state["verified"]),
+            "answer": build_report(reply, state["verified"], sources),
+            "sources": sources,
             "unreported": state["rejected"],
         }
 
