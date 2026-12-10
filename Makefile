@@ -1,5 +1,5 @@
 # Usage: make api-ui (both), or make api and make ui in two terminals
-.PHONY: api ui api-ui index-rules
+.PHONY: api ui api-ui index-rules index-documents
 
 # Starts the database if it is not running (the API and its MCP tools need it), then the API
 api:
@@ -17,3 +17,9 @@ api-ui:
 index-rules:
 	docker compose up -d --wait opensearch
 	uv run python -m src.ingest.rules.build_index
+
+# Build the document index for the first few awards (documents.max_awards in config).
+# Reads files already in data/documents/<solicitation number>/ unless documents.source is sam_api.
+index-documents:
+	docker compose up -d --wait postgres opensearch
+	uv run python -m src.ingest.documents.build_documents

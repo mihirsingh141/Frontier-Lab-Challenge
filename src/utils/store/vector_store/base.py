@@ -12,8 +12,9 @@ class BaseVectorStore(ABC):
     """Nearest-neighbour search over embeddings. Settings come from the vector_store block of
     config.yaml; the vector size comes from the embeddings block."""
 
-    def __init__(self, settings: Settings, config: AppConfig) -> None:
+    def __init__(self, settings: Settings, config: AppConfig, index: str | None = None) -> None:
         self.settings = settings
+        self.index_name = index or config.vector_store.index  # one backend can serve several indices
         self.options = config.vector_store
         self.dimensions = config.embeddings.dimensions
 
@@ -43,10 +44,10 @@ def registered_vector_stores() -> list[str]:
     return sorted(_REGISTRY)
 
 
-def create_vector_store(settings: Settings, config: AppConfig) -> BaseVectorStore:
+def create_vector_store(settings: Settings, config: AppConfig, index: str | None = None) -> BaseVectorStore:
     name = config.vector_store.backend
     if name not in _REGISTRY:
         raise ConfigError(
             f"Unknown vector_store.backend '{name}'. Choose from: {', '.join(registered_vector_stores())}."
         )
-    return _REGISTRY[name](settings, config)
+    return _REGISTRY[name](settings, config, index)

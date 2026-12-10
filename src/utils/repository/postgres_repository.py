@@ -9,7 +9,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from src.config import AppConfig, Settings
-from src.ingest.awards.models import AwardResult, IngestRun, IngestScope
+from src.ingest.awards.models import AwardResult, AwardSolicitation, IngestRun, IngestScope
 from src.utils.repository.base import (
     CacheEntry,
     CacheRepository,
@@ -17,6 +17,7 @@ from src.utils.repository.base import (
     IngestRepository,
     ReadOnlySqlRepository,
     RunInProgress,
+    SolicitationRepository,
     SqlRejected,
     SqlResult,
     register_backend,
@@ -256,6 +257,28 @@ class PostgresReadOnlySqlRepository(ReadOnlySqlRepository):
         return SqlResult(columns, rows[:max_rows], truncated=len(rows) > max_rows)
 
 
+class PostgresSolicitationRepository(SolicitationRepository):
+    def __init__(self, database: PostgresDatabase) -> None:
+        self._database = database
+
+    def solicitations(self, limit: int) -> list[AwardSolicitation]:
+        # One award per solicitation number (several awards can share one), lowest award id first
+        query = """
+            SELECT DISTINCT ON (solicitation) award_id, solicitation, awarded_on FROM (
+                SELECT award_id,
+                       detail -> 'latest_transaction_contract_data' ->> 'solicitation_identifier' AS solicitation,
+                       (detail ->> 'date_signed')::date AS awarded_on
+                FROM raw.awards
+                WHERE run_id = (SELECT max(run_id) FROM meta.ingest_runs WHERE status = 'succeeded')
+            ) a
+            WHERE solicitation IS NOT NULL AND solicitation <> ''
+            ORDER BY solicitation, award_id
+        """
+        with self._database.connect() as db:
+            rows = db.execute(f"SELECT * FROM ({query}) s ORDER BY solicitation LIMIT %s", (limit,)).fetchall()
+        return [AwardSolicitation(award_id=r["award_id"], solicitation_number=r["solicitation"], awarded_on=r["awarded_on"]) for r in rows]
+
+
 @register_backend("postgres")
 class PostgresBackend(DatabaseBackend):
     def __init__(self, settings: Settings, config: AppConfig) -> None:
@@ -273,3 +296,6 @@ class PostgresBackend(DatabaseBackend):
 
     def read_only_sql(self) -> ReadOnlySqlRepository:
         return PostgresReadOnlySqlRepository(self._database)
+
+    def solicitations(self) -> SolicitationRepository:
+        return PostgresSolicitationRepository(self._database)

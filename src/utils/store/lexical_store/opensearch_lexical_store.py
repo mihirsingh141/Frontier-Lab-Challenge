@@ -10,10 +10,10 @@ from src.utils.store.opensearch_support import (
 
 @register_lexical_store("opensearch")
 class OpenSearchLexicalStore(BaseLexicalStore):
-    def __init__(self, settings: Settings, config: AppConfig) -> None:
-        super().__init__(settings, config)
+    def __init__(self, settings: Settings, config: AppConfig, index: str | None = None) -> None:
+        super().__init__(settings, config, index)
         self._client = build_client(settings, self.options.host, self.options.port)
-        self._alias = self.options.index
+        self._alias = self.index_name
 
     def replace_all(self, documents: Iterable[Document]) -> None:
         body = {

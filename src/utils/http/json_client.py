@@ -37,18 +37,23 @@ class JsonApiClient:
         self._max_retries = max_retries
         self._sleep = sleep
 
-    def request(self, method: str, path: str, body: dict | None = None) -> dict:
-        return self._call(method, path, body, lambda response: response.json())
+    def request(self, method: str, path: str, body: dict | None = None, params: dict | None = None) -> dict:
+        # `params` are merged with any the httpx client already carries (for example an API key)
+        return self._call(method, path, body, lambda response: response.json(), params)
 
     def request_text(self, method: str, path: str) -> str:
         return self._call(method, path, None, lambda response: response.text)
 
-    def _call(self, method: str, path: str, body: dict | None, parse: Callable):
+    def request_file(self, method: str, path: str) -> tuple[bytes, str | None]:
+        """A download: its bytes and the file name from the Content-Disposition header, if any."""
+        return self._call(method, path, None, lambda r: (r.content, r.headers.get("content-disposition")))
+
+    def _call(self, method: str, path: str, body: dict | None, parse: Callable, params: dict | None = None):
         for attempt in range(self._max_retries + 1):
             self._limiter.wait()  # retries are rate-limited too
             retry_after = None
             try:
-                response = self._client.request(method, path, json=body)
+                response = self._client.request(method, path, json=body, params=params)
                 if response.status_code not in RETRY_STATUSES:
                     response.raise_for_status()
                     return parse(response)

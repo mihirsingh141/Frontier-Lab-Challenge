@@ -7,7 +7,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 from src.config import RulesSearchConfig
 from src.ingest.rules.index import RuleChunk, RuleIndex
-from src.ingest.rules.parsing import chunk_text, sections_in_part
+from src.ingest.chunking import chunk_text
+from src.ingest.rules.parsing import sections_in_part
 from src.ingest.rules.source import RuleSource
 from src.utils.embeddings import BaseEmbedder
 

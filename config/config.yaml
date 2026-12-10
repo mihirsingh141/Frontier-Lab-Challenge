@@ -69,3 +69,16 @@ rules_search:
   chunk_chars: 1500
   fetch_workers: 4  # parallel eCFR downloads when building the index
   fetch_requests_per_second: 2  # eCFR answers 429 above this
+
+# Solicitation documents from SAM.gov. Nothing is downloaded unless source is sam_api.
+documents:
+  source: folder  # folder = index files already in `folder`; sam_api = download them there first
+  folder: data/documents  # one subfolder per solicitation number, for example data/documents/36C10D23R0006
+  max_awards: 5  # how many awards (distinct solicitations) to read from the database
+  chunk_chars: 1500
+  max_file_mb: 25  # larger files are skipped
+  min_chars_per_page: 40  # less text than this on a PDF page means a scan or drawing
+  lexical_index: documents-lexical
+  vector_index: documents-vector
+  sam_base_url: https://api.sam.gov/opportunities/v2
+  requests_per_second: 0.5  # personal keys have a small daily quota

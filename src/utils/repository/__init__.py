@@ -10,6 +10,7 @@ from src.utils.repository.base import (
     IngestRepository,
     ReadOnlySqlRepository,
     RunInProgress,
+    SolicitationRepository,
     SqlRejected,
     SqlResult,
     create_backend,
@@ -23,6 +24,6 @@ for module in iter_modules(__path__):
 
 __all__ = [
     "CacheEntry", "CacheRepository", "DatabaseBackend", "IngestRepository",
-    "ReadOnlySqlRepository", "RunInProgress", "SqlRejected", "SqlResult",
+    "ReadOnlySqlRepository", "RunInProgress", "SolicitationRepository", "SqlRejected", "SqlResult",
     "create_backend", "register_backend",
 ]

@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from src.config import AppConfig, Settings
 from src.errors import ConfigError
-from src.ingest.awards.models import AwardResult, IngestRun, IngestScope
+from src.ingest.awards.models import AwardResult, AwardSolicitation, IngestRun, IngestScope
 
 
 class RunInProgress(Exception):
@@ -83,6 +83,15 @@ class ReadOnlySqlRepository(ABC):
         """Raises SqlRejected for a refused or failed query."""
 
 
+class SolicitationRepository(ABC):
+    """Which solicitations the loaded awards came from."""
+
+    @abstractmethod
+    def solicitations(self, limit: int) -> list[AwardSolicitation]:
+        """Up to `limit` awards with different solicitation numbers, from the newest successful run.
+        Same order every time, so repeated runs pick the same awards."""
+
+
 class DatabaseBackend(ABC):
     """Creates the repositories for one kind of database."""
 
@@ -99,6 +108,9 @@ class DatabaseBackend(ABC):
 
     @abstractmethod
     def cache(self) -> CacheRepository: ...
+
+    @abstractmethod
+    def solicitations(self) -> SolicitationRepository: ...
 
     @abstractmethod
     def read_only_sql(self) -> ReadOnlySqlRepository: ...

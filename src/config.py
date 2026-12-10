@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     # SecretStr keeps keys out of logs and error messages
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
+    sam_api_key: SecretStr | None = None  # only the sam_api document source needs it
     api_host: str = "127.0.0.1"
     api_port: int = 8000
 
@@ -97,6 +98,27 @@ class RulesSearchConfig(BaseModel):
     fetch_requests_per_second: PositiveFloat = 2
 
 
+class DocumentsConfig(BaseModel):
+    """Solicitation documents (bid packages from SAM.gov): where files come from and how they are indexed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # "folder" reads files already in `folder` (no network); "sam_api" downloads them there first
+    source: str = "folder"
+    folder: str = "data/documents"  # one subfolder per solicitation number
+    # How many awards (distinct solicitations) to read from the database. Keeps a run small.
+    max_awards: PositiveInt = 5
+    chunk_chars: PositiveInt = 1500
+    max_file_mb: PositiveFloat = 25  # larger files are skipped
+    # A PDF page with less text than this is treated as an image (a scan or a drawing)
+    min_chars_per_page: PositiveInt = 40
+    lexical_index: str = "documents-lexical"
+    vector_index: str = "documents-vector"
+    sam_base_url: str = "https://api.sam.gov/opportunities/v2"
+    # Self-imposed and low: SAM.gov allows few requests a day for a personal key
+    requests_per_second: PositiveFloat = 0.5
+
+
 class ToolsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -130,6 +152,7 @@ class AppConfig(BaseModel):
     lexical_store: LexicalStoreConfig = LexicalStoreConfig()
     vector_store: VectorStoreConfig = VectorStoreConfig()
     rules_search: RulesSearchConfig = RulesSearchConfig()
+    documents: DocumentsConfig = DocumentsConfig()
 
 
 def load_app_config(path: Path = CONFIG_PATH) -> AppConfig:

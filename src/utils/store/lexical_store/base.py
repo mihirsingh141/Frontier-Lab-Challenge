@@ -11,8 +11,9 @@ _REGISTRY: dict[str, type["BaseLexicalStore"]] = {}
 class BaseLexicalStore(ABC):
     """Keyword search (BM25 or similar). Settings come from the lexical_store block of config.yaml."""
 
-    def __init__(self, settings: Settings, config: AppConfig) -> None:
+    def __init__(self, settings: Settings, config: AppConfig, index: str | None = None) -> None:
         self.settings = settings
+        self.index_name = index or config.lexical_store.index  # one backend can serve several indices
         self.options = config.lexical_store
 
     @abstractmethod
@@ -45,10 +46,10 @@ def registered_lexical_stores() -> list[str]:
     return sorted(_REGISTRY)
 
 
-def create_lexical_store(settings: Settings, config: AppConfig) -> BaseLexicalStore:
+def create_lexical_store(settings: Settings, config: AppConfig, index: str | None = None) -> BaseLexicalStore:
     name = config.lexical_store.backend
     if name not in _REGISTRY:
         raise ConfigError(
             f"Unknown lexical_store.backend '{name}'. Choose from: {', '.join(registered_lexical_stores())}."
         )
-    return _REGISTRY[name](settings, config)
+    return _REGISTRY[name](settings, config, index)

@@ -6,6 +6,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 NaicsCode = Annotated[str, Field(pattern=r"^\d{6}$")]
 
 
+class AwardSolicitation(BaseModel):
+    """An award and the solicitation (public bid request) it came from."""
+
+    award_id: str
+    solicitation_number: str
+    awarded_on: date | None  # lets a source narrow its search to the year before the award
+
+
 class IngestScope(BaseModel):
     """What to pull. Validated tightly because it drives thousands of API calls."""
 

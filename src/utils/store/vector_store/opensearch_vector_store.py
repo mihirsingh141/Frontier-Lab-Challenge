@@ -10,10 +10,10 @@ from src.utils.store.vector_store.base import BaseVectorStore, register_vector_s
 
 @register_vector_store("opensearch")
 class OpenSearchVectorStore(BaseVectorStore):
-    def __init__(self, settings: Settings, config: AppConfig) -> None:
-        super().__init__(settings, config)
+    def __init__(self, settings: Settings, config: AppConfig, index: str | None = None) -> None:
+        super().__init__(settings, config, index)
         self._client = build_client(settings, self.options.host, self.options.port)
-        self._alias = self.options.index
+        self._alias = self.index_name
 
     def replace_all(self, documents: Iterable[VectorDocument]) -> None:
         body = {

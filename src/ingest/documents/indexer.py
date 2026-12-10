@@ -1,0 +1,110 @@
+"""Reads the bid packages of the first N awards and builds the document search index."""
+
+import logging
+from array import array
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+
+from src.config import DocumentsConfig
+from src.ingest.awards.models import AwardSolicitation
+from src.ingest.chunking import chunk_text
+from src.ingest.documents.classify import classify_document
+from src.ingest.documents.extractors import extractor_for
+from src.ingest.documents.index import DocumentIndex
+from src.ingest.documents.models import DocumentChunk, Page, SourceFile
+from src.ingest.documents.sources import DocumentSource
+from src.utils.embeddings import BaseEmbedder
+from src.utils.repository import SolicitationRepository
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class IndexReport:
+    awards_read: int = 0
+    solicitations_without_files: list[str] = field(default_factory=list)
+    files_indexed: int = 0
+    files_without_text: list[str] = field(default_factory=list)  # kept as placeholders
+    files_failed: list[str] = field(default_factory=list)
+    chunks: int = 0
+
+
+class DocumentIndexer:
+    def __init__(
+        self,
+        awards: SolicitationRepository,
+        source: DocumentSource,
+        embedder: BaseEmbedder,
+        index: DocumentIndex,
+        options: DocumentsConfig,
+    ) -> None:
+        self._awards, self._source, self._embedder, self._index, self._options = awards, source, embedder, index, options
+
+    def run(self) -> IndexReport:
+        report = IndexReport()
+        awards = self._awards.solicitations(self._options.max_awards)  # the limit lives here
+        report.awards_read = len(awards)
+        self._index.replace_all(self._chunks(awards, report))
+        report.chunks = self._index.count()
+        return report
+
+    def _chunks(self, awards: list[AwardSolicitation], report: IndexReport) -> Iterator[DocumentChunk]:
+        for award in awards:
+            files = self._source.files(award.solicitation_number, award.awarded_on)
+            if not files:
+                logger.info("%s: no files found", award.solicitation_number)
+                report.solicitations_without_files.append(award.solicitation_number)
+                continue
+            logger.info("%s: %d files", award.solicitation_number, len(files))
+            for file in files:
+                try:
+                    yield from self._file_chunks(file, report)
+                except Exception as error:  # one bad file must not lose the run
+                    label = f"{award.solicitation_number}/{file.name or file.uri}"
+                    logger.warning("Skipping %s: %s", label, error)
+                    report.files_failed.append(label)
+
+    def _file_chunks(self, file: SourceFile, report: IndexReport) -> Iterator[DocumentChunk]:
+        fetched = self._source.fetch(file)
+        label = f"{file.solicitation_number}/{fetched.name}"
+        doc_type = classify_document(fetched.name)
+        pages = self._read_pages(fetched.name, fetched.data)
+        if pages is None:
+            logger.info("%s: placeholder only (unsupported, too large or no text)", label)
+            report.files_without_text.append(label)
+            pieces = [(0, 0, self._placeholder(fetched.name, doc_type))]
+            extracted = False
+        else:
+            pieces = [
+                (page.number, i, piece)
+                for page in pages
+                for i, piece in enumerate(chunk_text(page.text, self._options.chunk_chars))
+            ]
+            extracted = True
+        # The file name and type are embedded with the text: they carry meaning
+        vectors = self._embedder.embed_documents([f"{fetched.name} ({doc_type})\n{text}" for _, _, text in pieces])
+        report.files_indexed += 1
+        for (page, position, text), vector in zip(pieces, vectors, strict=True):
+            yield DocumentChunk(
+                solicitation_number=file.solicitation_number, notice_id=file.notice_id,
+                posted_date=file.posted_date, file_name=fetched.name, doc_type=doc_type,
+                page=page, chunk=position, text=text, text_extracted=extracted,
+                embedding=array("f", vector),
+            )
+
+    def _read_pages(self, name: str, data: bytes) -> list[Page] | None:
+        """Pages with text, or None when the file should only be listed (too big, unsupported, scanned)."""
+        extractor = extractor_for(name)
+        if extractor is None or len(data) > self._options.max_file_mb * 1024 * 1024:
+            return None
+        pages = extractor.extract(data)
+        characters = sum(len(p.text) for p in pages)
+        if not characters:
+            return None  # nothing to search
+        if extractor.may_be_scanned and characters / len(pages) < self._options.min_chars_per_page:
+            return None  # a scan or drawing, not text
+        return [p for p in pages if p.text]
+
+    @staticmethod
+    def _placeholder(name: str, doc_type: str) -> str:
+        return f"{name} is a {doc_type} file. Its text was not extracted (image-only, too large or an unsupported type)."
