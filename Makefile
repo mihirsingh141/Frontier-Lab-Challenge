@@ -20,6 +20,7 @@ index-rules:
 
 # Build the document index for the first few awards (documents.max_awards in config).
 # Reads files already in data/documents/<solicitation number>/ unless documents.source is sam_api.
+# One-off overrides: make index-documents ARGS="--max-awards 3 --source sam_api"
 index-documents:
 	docker compose up -d --wait postgres opensearch
-	uv run python -m src.ingest.documents.build_documents
+	uv run python -m src.ingest.documents.build_documents $(ARGS)

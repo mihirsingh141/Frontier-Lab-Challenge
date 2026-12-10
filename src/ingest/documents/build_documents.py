@@ -1,5 +1,9 @@
-"""`make index-documents`: build the document index for the first few awards (see documents.max_awards)."""
+"""`make index-documents`: build the document index for the first few awards (see documents.max_awards).
 
+Flags override config.yaml for one run: --max-awards 3 --source sam_api
+"""
+
+import argparse
 import logging
 import sys
 from pathlib import Path
@@ -20,7 +24,14 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(message)s")
     for noisy in ("httpx", "opensearch", "urllib3"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--max-awards", type=int, help="how many awards to read from the database")
+    parser.add_argument("--source", help="where files come from: folder or sam_api")
+    args = parser.parse_args()
     config = load_app_config()
+    overrides = {k: v for k, v in (("max_awards", args.max_awards), ("source", args.source)) if v is not None}
+    # Re-validated, so a bad value fails the same way it would in config.yaml
+    config = config.model_validate({**config.model_dump(), "documents": {**config.documents.model_dump(), **overrides}})
     options = config.documents
     index = HybridDocumentIndex(
         create_lexical_store(settings, config, options.lexical_index),
