@@ -57,6 +57,17 @@ def open_conversation(conversation_id: str) -> None:
     st.session_state.conversation_id = conversation_id
 
 
+@st.fragment(run_every=2)
+def wait_for_api() -> None:
+    """Shown only while the API cannot be reached. make api-ui starts the UI first, and the
+    API takes longer (containers, MCP server), so the first page load would otherwise show
+    no conversations until the user clicked something. Only this fragment reruns."""
+    if past_conversations() is None:
+        st.caption("Waiting for the API… past conversations will appear here.")
+    else:
+        st.rerun()  # the whole page, so the list is drawn
+
+
 def sidebar() -> None:
     with st.sidebar:
         if st.button("New conversation", use_container_width=True):
@@ -65,7 +76,9 @@ def sidebar() -> None:
         st.caption(f"Conversation: {st.session_state.conversation_id or 'not started'}")
         st.divider()
         conversations = past_conversations()
-        if conversations:
+        if conversations is None:
+            wait_for_api()
+        elif conversations:
             st.caption("Past conversations")
             for conversation in conversations:
                 current = conversation["id"] == st.session_state.conversation_id
