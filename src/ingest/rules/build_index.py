@@ -9,6 +9,7 @@ from src.config import load_app_config, settings
 from src.ingest.rules.index import HybridRuleIndex
 from src.ingest.rules.indexer import RuleIndexer
 from src.ingest.rules.source import EcfrSource
+from src.utils.chunker import create_chunker
 from src.utils.embeddings import create_embedder
 from src.utils.http.json_client import JsonApiClient
 from src.utils.http.rate_limiter import RateLimiter
@@ -31,7 +32,7 @@ def main() -> None:
     index = HybridRuleIndex(
         create_lexical_store(settings, config), create_vector_store(settings, config), embedder, config.rules_search
     )
-    indexer = RuleIndexer(EcfrSource(api), embedder, index, config.rules_search)
+    indexer = RuleIndexer(EcfrSource(api), create_chunker(settings, config), embedder, index, config.rules_search)
     print(f"Indexed {indexer.run()} chunks.")
 
 

@@ -4,6 +4,7 @@ import pytest
 
 from src.config import AppConfig, Settings, load_app_config
 from src.errors import ConfigError
+from src.utils.chunker import create_chunker, registered_chunkers
 from src.utils.embeddings import create_embedder, registered_embedders
 from src.utils.store.lexical_store import create_lexical_store, registered_lexical_stores
 from src.utils.store.vector_store import create_vector_store, registered_vector_stores
@@ -23,15 +24,17 @@ def test_config_yaml_selects_registered_backends():
     assert current.embeddings.provider in registered_embedders()
     assert current.lexical_store.backend in registered_lexical_stores()
     assert current.vector_store.backend in registered_vector_stores()
+    assert current.chunking.strategy in registered_chunkers()
 
 
 @pytest.mark.parametrize("block, factory", [
     ("embeddings", create_embedder),
     ("lexical_store", create_lexical_store),
     ("vector_store", create_vector_store),
+    ("chunking", create_chunker),
 ])
 def test_unknown_backend_names_the_choices(block, factory):
-    key = "provider" if block == "embeddings" else "backend"
+    key = {"embeddings": "provider", "chunking": "strategy"}.get(block, "backend")
     with pytest.raises(ConfigError, match="Choose from"):
         factory(SETTINGS, config(**{block: {key: "nope"}}))
 

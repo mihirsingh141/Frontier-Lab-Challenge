@@ -78,6 +78,7 @@ src/
   skills/             SKILL.md files, one folder per analyst
   utils/llm_provider/ chat model classes (anthropic, openai)
   utils/embeddings/   text-to-vector models (openai)
+  utils/chunker/      text splitting (paragraph)
   utils/store/        lexical_store/ (keyword search) and vector_store/ (semantic search), backends from config
   utils/repository/   database access behind base classes; postgres + its SQL
   utils/checkpointer/ where chat state is saved

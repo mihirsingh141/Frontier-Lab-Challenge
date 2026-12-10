@@ -8,10 +8,10 @@ from src.mcp_server.services.rules_service import RulesService
 from src.ingest.rules.index import HybridRuleIndex, RuleChunk, RuleHit, RuleIndex
 from src.utils.store.fusion import reciprocal_rank_fusion
 from src.ingest.rules.indexer import RuleIndexer
-from src.ingest.chunking import chunk_text
 from src.ingest.rules.parsing import sections_in_part
 from src.ingest.rules.source import RuleSource
-from src.config import RulesSearchConfig
+from src.config import AppConfig, RulesSearchConfig, Settings, load_app_config
+from src.utils.chunker import create_chunker
 from src.utils.embeddings import BaseEmbedder
 from src.utils.store.lexical_store import BaseLexicalStore
 from src.utils.store.models import Document, StoreHit, VectorDocument
@@ -218,11 +218,17 @@ def test_other_agencies_sections_are_accepted():
             service().get_rule(section)
 
 
+def chunker_of(chunk_chars: int):
+    raw = load_app_config().model_dump()
+    raw["chunking"]["chunk_chars"] = chunk_chars
+    return create_chunker(Settings(_env_file=None), AppConfig.model_validate(raw))
+
+
 def test_chunking_keeps_paragraphs_together_and_bounds_size():
     text = "\n".join(f"paragraph {i} " + "x" * 40 for i in range(10))
-    chunks = chunk_text(text, 150)
+    chunks = chunker_of(150).split(text)
     assert "\n".join(chunks) == text and all(len(c) <= 150 for c in chunks)
-    assert all(len(c) <= 200 for c in chunk_text("y" * 1000, 100))  # a lone huge paragraph is cut near the limit
+    assert all(len(c) <= 200 for c in chunker_of(100).split("y" * 1000))  # a lone huge paragraph is cut near the limit
 
 
 def test_part_xml_gives_real_sections_only():
@@ -233,7 +239,7 @@ def test_part_xml_gives_real_sections_only():
 
 def test_indexer_embeds_heading_with_text_and_survives_a_bad_part():
     index = FakeIndex()
-    count = RuleIndexer(FakeRules(), FakeEmbedder(), index, RulesSearchConfig(chunk_chars=2000)).run()
+    count = RuleIndexer(FakeRules(), chunker_of(2000), FakeEmbedder(), index, RulesSearchConfig()).run()
     assert count == len(index.stored) == 1  # part 99 failed and was skipped
     chunk = index.stored[0]
     assert (chunk.citation, chunk.rulebook, chunk.part) == ("FAR 52.243-4", "FAR", "52")

@@ -7,6 +7,7 @@ from src.config import load_app_config, settings
 from src.ingest.documents.index import HybridDocumentIndex
 from src.ingest.documents.indexer import DocumentIndexer
 from src.ingest.documents.sources import create_document_source
+from src.utils.chunker import create_chunker
 from src.utils.embeddings import create_embedder
 from src.utils.repository import create_backend
 from src.utils.store.lexical_store import create_lexical_store
@@ -26,6 +27,7 @@ def main() -> None:
     indexer = DocumentIndexer(
         create_backend(settings, config).solicitations(),
         create_document_source(settings, config),
+        create_chunker(settings, config),
         create_embedder(settings, config),
         index,
         options,

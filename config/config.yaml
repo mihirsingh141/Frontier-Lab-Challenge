@@ -63,10 +63,14 @@ vector_store:
   index: rules-vector
   space_type: cosinesimil
 
+# How long text is split before indexing (the rules and the documents use the same chunker)
+chunking:
+  strategy: paragraph  # whole paragraphs packed up to chunk_chars
+  chunk_chars: 1500
+
 # How the two searches are combined (reciprocal rank fusion), and how the rules index is built
 rules_search:
   rrf_k: 60  # reciprocal rank fusion constant (60 is the usual default)
-  chunk_chars: 1500
   fetch_workers: 4  # parallel eCFR downloads when building the index
   fetch_requests_per_second: 2  # eCFR answers 429 above this
 
@@ -75,7 +79,6 @@ documents:
   source: folder  # folder = index files already in `folder`; sam_api = download them there first
   folder: data/documents  # one subfolder per solicitation number, for example data/documents/36C10D23R0006
   max_awards: 5  # how many awards (distinct solicitations) to read from the database
-  chunk_chars: 1500
   max_file_mb: 25  # larger files are skipped
   min_chars_per_page: 40  # less text than this on a PDF page means a scan or drawing
   lexical_index: documents-lexical

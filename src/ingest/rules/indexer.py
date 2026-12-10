@@ -7,17 +7,19 @@ from concurrent.futures import ThreadPoolExecutor
 
 from src.config import RulesSearchConfig
 from src.ingest.rules.index import RuleChunk, RuleIndex
-from src.ingest.chunking import chunk_text
 from src.ingest.rules.parsing import sections_in_part
 from src.ingest.rules.source import RuleSource
+from src.utils.chunker import BaseChunker
 from src.utils.embeddings import BaseEmbedder
 
 logger = logging.getLogger(__name__)
 
 
 class RuleIndexer:
-    def __init__(self, source: RuleSource, embedder: BaseEmbedder, index: RuleIndex, options: RulesSearchConfig) -> None:
-        self._source, self._embedder, self._index, self._options = source, embedder, index, options
+    def __init__(
+        self, source: RuleSource, chunker: BaseChunker, embedder: BaseEmbedder, index: RuleIndex, options: RulesSearchConfig
+    ) -> None:
+        self._source, self._chunker, self._embedder, self._index, self._options = source, chunker, embedder, index, options
 
     def run(self) -> int:
         """Rebuild the index from the newest rules. Returns how many chunks were indexed."""
@@ -53,7 +55,7 @@ class RuleIndexer:
         pieces = [
             (s, i, piece)
             for s in sections
-            for i, piece in enumerate(chunk_text(s.text, self._options.chunk_chars))
+            for i, piece in enumerate(self._chunker.split(s.text))
         ]
         if not pieces:
             return

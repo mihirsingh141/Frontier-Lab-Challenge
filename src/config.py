@@ -84,6 +84,15 @@ class VectorStoreConfig(BaseModel):
     space_type: str = "cosinesimil"  # how vector closeness is measured
 
 
+class ChunkingConfig(BaseModel):
+    """How long text is split before it is embedded and indexed (rules and documents alike)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    strategy: str = "paragraph"
+    chunk_chars: PositiveInt = 1500  # long text is split so matches stay precise
+
+
 class RulesSearchConfig(BaseModel):
     """How the two searches are blended, and how the rules index is built."""
 
@@ -91,7 +100,6 @@ class RulesSearchConfig(BaseModel):
 
     # Reciprocal rank fusion constant: larger values make the rank gap between 1st and 5th matter less
     rrf_k: PositiveInt = 60
-    chunk_chars: PositiveInt = 1500  # long sections are split so matches stay precise
     # eCFR takes seconds per request, so parts are fetched in parallel, but it answers
     # 429 (too many requests) when pushed: 8 workers at 4 requests/second was too much
     fetch_workers: PositiveInt = 4
@@ -108,7 +116,6 @@ class DocumentsConfig(BaseModel):
     folder: str = "data/documents"  # one subfolder per solicitation number
     # How many awards (distinct solicitations) to read from the database. Keeps a run small.
     max_awards: PositiveInt = 5
-    chunk_chars: PositiveInt = 1500
     max_file_mb: PositiveFloat = 25  # larger files are skipped
     # A PDF page with less text than this is treated as an image (a scan or a drawing)
     min_chars_per_page: PositiveInt = 40
@@ -149,6 +156,7 @@ class AppConfig(BaseModel):
     ingestion: IngestionConfig = IngestionConfig()
     tools: ToolsConfig = ToolsConfig()
     embeddings: EmbeddingsConfig = EmbeddingsConfig()
+    chunking: ChunkingConfig = ChunkingConfig()
     lexical_store: LexicalStoreConfig = LexicalStoreConfig()
     vector_store: VectorStoreConfig = VectorStoreConfig()
     rules_search: RulesSearchConfig = RulesSearchConfig()

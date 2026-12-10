@@ -7,12 +7,12 @@ from dataclasses import dataclass, field
 
 from src.config import DocumentsConfig
 from src.ingest.awards.models import AwardSolicitation
-from src.ingest.chunking import chunk_text
 from src.ingest.documents.classify import classify_document
 from src.ingest.documents.extractors import extractor_for
 from src.ingest.documents.index import DocumentIndex
 from src.ingest.documents.models import DocumentChunk, Page, SourceFile
 from src.ingest.documents.sources import DocumentSource
+from src.utils.chunker import BaseChunker
 from src.utils.embeddings import BaseEmbedder
 from src.utils.repository import SolicitationRepository
 
@@ -34,11 +34,13 @@ class DocumentIndexer:
         self,
         awards: SolicitationRepository,
         source: DocumentSource,
+        chunker: BaseChunker,
         embedder: BaseEmbedder,
         index: DocumentIndex,
         options: DocumentsConfig,
     ) -> None:
-        self._awards, self._source, self._embedder, self._index, self._options = awards, source, embedder, index, options
+        self._awards, self._source, self._chunker = awards, source, chunker
+        self._embedder, self._index, self._options = embedder, index, options
 
     def run(self) -> IndexReport:
         report = IndexReport()
@@ -78,7 +80,7 @@ class DocumentIndexer:
             pieces = [
                 (page.number, i, piece)
                 for page in pages
-                for i, piece in enumerate(chunk_text(page.text, self._options.chunk_chars))
+                for i, piece in enumerate(self._chunker.split(page.text))
             ]
             extracted = True
         # The file name and type are embedded with the text: they carry meaning

@@ -20,7 +20,7 @@ from src.ingest.documents.sources import create_document_source
 from src.ingest.documents.sources.folder_source import FolderSource
 from src.ingest.documents.sources.sam_api_source import SamApiSource
 from src.utils.repository import SolicitationRepository
-from tests.test_rules import FakeEmbedder, FakeLexical, FakeVector
+from tests.test_rules import FakeEmbedder, FakeLexical, FakeVector, chunker_of
 
 
 def pdf_with_text(text: str) -> bytes:
@@ -137,7 +137,7 @@ def award(solicitation):
 def run_indexer(packages, awards=None, **options):
     awards = FakeAwards(awards if awards is not None else [award(s) for s in packages])
     index = RecordingIndex()
-    indexer = DocumentIndexer(awards, FakeSource(packages), FakeEmbedder(), index, DocumentsConfig(**options))
+    indexer = DocumentIndexer(awards, FakeSource(packages), chunker_of(1500), FakeEmbedder(), index, DocumentsConfig(**options))
     return indexer.run(), index, awards
 
 
