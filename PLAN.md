@@ -161,7 +161,7 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 | Step limit (40 per agent run), per-request timeouts, retries with backoff and jitter, stale cache when an API is down | Built |
 | Queue cap per conversation, Stop, turns that survive a closed tab | Built |
 | Token limit per turn | Not built |
-| About 20 golden cases (figures, citations, hand-offs, refusals, planted injection); compare models | Not built |
+| About 20 golden cases (figures, citations, hand-offs, refusals, planted injection); compare models | In progress: case format and 1 case (`eval/cases.yaml`), trace reader built; scorers, runner and remaining cases next |
 | Trace of every agent step, tool call, latency and token count (MLflow) | Built |
 | Live progress in the UI (hand-offs, tool calls, verifier) | Built |
 

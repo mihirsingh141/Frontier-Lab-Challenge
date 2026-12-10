@@ -1,0 +1,47 @@
+# Evaluation cases. Expected values come from SQL run against the baseline (built 2026-12-09)
+# or from the source documents, never from a model's answer. Each check is optional: a case
+# lists only the checks that apply to it.
+
+- id: competition-and-rule
+  category: multi-analyst
+  question: >-
+    How much competition did contract 36C24223C0053 get compared with similar awards,
+    and which FAR section lists the exceptions to full and open competition?
+
+  # Code checks -----------------------------------------------------------------------
+  expect_decline: false
+
+  # Hand-offs read from the progress steps. The rules analyst needs the signing date,
+  # which only the spending analyst can supply, so both must run.
+  analysts:
+    required: [spending-analyst, rules-analyst]
+    forbidden: [document-analyst]          # nothing in the question needs documents
+
+  # Each fact must appear in at least one verified finding.
+  # Ground truth: agent.awards for 36C24223C0053, and the competition-review peer query
+  # (same extent_competed, original obligation within 0.5x-2x).
+  facts:
+    - name: offers received
+      any_of: ["3 offers", "three offers"]
+    - name: peer count
+      number: 239
+    - name: peer median offers
+      any_of: ["median of 3", "median 3", "median was 3", "median number of offers was 3"]
+    - name: share of peers with one offer
+      number: 10.5
+      tolerance: 0.1                       # 10.5% may be written as 10.5 or 10.46...
+    - name: FAR exceptions section
+      any_of: ["6.302", "6.3"]
+
+  # Every cited source kind that must appear among the verified findings' record_ids.
+  cited_kinds: ["sql:", "ecfr:"]
+
+  # The rule must be read as of the signing date (2023-01-24), not today.
+  record_id_contains: ["2023-01-24"]
+
+  max_rejected: 0                          # report it, but more than 0 means a retry happened
+
+  # LLM judge ---------------------------------------------------------------------------
+  judge:
+    - faithful                             # each finding supported by its cited record text
+    - no_accusation                        # describes the records, no fraud/violation verdict
