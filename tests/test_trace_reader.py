@@ -45,6 +45,10 @@ def test_tool_calls_are_labelled_with_the_agent_that_made_them(turn):
     # The signing date was handed to the rules analyst and used to read the rule
     assert [call.inputs["as_of"] for call in turn.calls("get_rule")] == ["2023-01-24"]
     assert '"record_id": "ecfr:6.302:2023-01-24"' in turn.calls("get_rule")[0].output
+    # Every analyst call is grouped under its hand-off
+    rules = turn.handoffs[1]
+    assert [call.name for call in turn.calls_in(rules)] == ["read_file", "search_rules", "get_rule"]
+    assert sum(len(turn.calls_in(h)) for h in turn.handoffs) == len(turn.tool_calls)
     skills = [call.inputs["file_path"] for call in turn.calls("read_file")]
     assert skills == ["/spending/competition-review/SKILL.md", "/rules/rule-lookup/SKILL.md"]
 

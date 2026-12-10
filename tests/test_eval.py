@@ -11,6 +11,7 @@ from mlflow.entities import Trace
 from eval.cases import Case, load_cases
 from eval.checks import numbers_in, run_code_checks
 from eval.judge import Judge, Verdict, run_judge_checks
+from eval.process_checks import run_process_checks
 from eval.report import summarize, to_row
 from eval.trace_reader import read_turn
 
@@ -44,7 +45,8 @@ def test_the_recorded_turn_passes_every_code_check(turn, case):
     results = by_name(run_code_checks(case, turn))
     assert all(r.passed for r in results.values()), results
     assert results["facts"].detail == "5/5"
-    assert set(results) == {"completed", "answered", "analysts", "facts", "cited_kinds", "record_ids", "rejected"}
+    assert set(results) == {"completed", "answered", "facts", "cited_kinds", "record_ids", "rejected"}
+    assert all(r.kind == "answer" for r in results.values())
 
 
 def test_failures_name_what_went_wrong(turn, case):
@@ -54,7 +56,7 @@ def test_failures_name_what_went_wrong(turn, case):
         handoffs=turn.handoffs[:1],
         verified=[f for f in turn.verified if "6.302" not in f.claim],
     )
-    results = by_name(run_code_checks(case, spending_only))
+    results = by_name(run_code_checks(case, spending_only) + run_process_checks(case, spending_only))
     assert results["analysts"].detail == "missing rules-analyst"
     assert results["facts"].detail == "4/5; missing: FAR exceptions section"
     assert results["cited_kinds"].detail == "no citation of kind ecfr:"
@@ -97,8 +99,77 @@ def test_judge_checks_each_finding_against_its_cited_records(turn):
     assert result.source == "judge"
 
 
-def test_summary_lists_failures_with_reasons(turn, case):
-    results = run_code_checks(case, dataclasses.replace(turn, handoffs=turn.handoffs[:1]))
+def test_summary_scores_answer_and_process_apart(turn, case):
+    partial = dataclasses.replace(turn, handoffs=turn.handoffs[:1])
+    results = run_code_checks(case, partial) + run_process_checks(case, partial)
     text = summarize("r", {"Model": "m"}, [to_row(case, turn, results, None)])
-    assert "Cases passed:** 0/1" in text
-    assert "competition-and-rule** · analysts: missing rules-analyst" in text
+    assert "Answer passed:** 1/1" in text and "Process passed:** 0/1" in text
+    assert "competition-and-rule** · process · analysts: missing rules-analyst" in text
+
+
+# Process checks --------------------------------------------------------------------------
+
+def test_the_recorded_turn_passes_every_process_check(turn, case):
+    results = by_name(run_process_checks(case, turn))
+    assert all(r.passed for r in results.values()), results
+    assert results["handoff_inputs"].detail == "rules-analyst: clean"
+    assert results["tool_count"].detail == "8 data tool calls (limit 12)"
+    assert all(r.kind == "process" for r in results.values())
+
+
+def _call(turn, handoff, name, **changes):
+    """A copy of the first call of that name under the hand-off, changed."""
+    call = next(c for c in turn.calls_in(handoff) if c.name == name)
+    return dataclasses.replace(call, **changes)
+
+
+def test_a_failed_tool_call_is_named_with_its_error(turn, case):
+    spending = turn.handoffs[0]
+    bad = _call(turn, spending, "execute_sql", ok=False,
+                output='Error executing tool execute_sql: column "contract_number" does not exist')
+    result = by_name(run_process_checks(case, dataclasses.replace(turn, tool_calls=[bad] + turn.tool_calls)))["tool_errors"]
+    assert not result.passed
+    assert result.detail == '1 failed (limit 0): spending-analyst execute_sql: column "contract_number" does not exist'
+
+
+def test_handoff_inputs_tells_clean_recovered_and_missing_apart(turn, case):
+    rules = turn.handoffs[1]
+    no_date = dataclasses.replace(rules, task="Find the FAR section on exceptions to competition.")
+
+    def outcome(handoffs):
+        return by_name(run_process_checks(case, dataclasses.replace(turn, handoffs=handoffs)))["handoff_inputs"]
+
+    recovered = outcome([turn.handoffs[0], no_date, rules])  # asked again with the date
+    assert not recovered.passed
+    assert recovered.detail == "rules-analyst: recovered (first brief lacked a date, 2023-01-24)"
+    assert outcome([turn.handoffs[0], no_date]).detail == "rules-analyst: missing (no brief had a date, 2023-01-24)"
+
+
+def test_a_contract_number_is_not_a_solicitation_number(turn):
+    documents = dataclasses.replace(
+        turn.handoffs[0], analyst="document-analyst",
+        task="Read the scope of work for contract 36C24223C0053.")
+    no_rules_case = Case(id="d", category="documents", question="What was the scope of 36C24223C0053?")
+    result = by_name(run_process_checks(no_rules_case, dataclasses.replace(turn, handoffs=[documents])))
+    assert result["handoff_inputs"].detail == "document-analyst: missing (no brief had a solicitation number)"
+    fixed = dataclasses.replace(documents, task="Read solicitation 36C24222R0118 (contract 36C24223C0053).")
+    assert by_name(run_process_checks(no_rules_case, dataclasses.replace(turn, handoffs=[fixed])))["handoff_inputs"].passed
+
+
+def test_querying_before_reading_the_skill_is_flagged(turn, case):
+    spending = turn.handoffs[0]
+    calls = turn.calls_in(spending)
+    skill, rest = calls[0], calls[1:]
+    reordered = rest[:2] + [skill] + rest[2:] + [c for c in turn.tool_calls if c not in calls]
+    result = by_name(run_process_checks(case, dataclasses.replace(turn, tool_calls=reordered)))["skill_first"]
+    assert result.detail == "spending-analyst: 2 data call(s) before reading its skill"
+
+
+def test_tool_expectations(turn, case):
+    wrong_date = [dataclasses.replace(c, inputs={**c.inputs, "as_of": "2026-12-10"}) if c.name == "get_rule" else c
+                  for c in turn.tool_calls]
+    results = by_name(run_process_checks(case, dataclasses.replace(turn, tool_calls=wrong_date)))
+    assert results["tool_args"].detail == "no get_rule call with section=6.302, as_of=2023-01-24"
+    award = dataclasses.replace(turn.tool_calls[1], name="get_award")
+    results = by_name(run_process_checks(case, dataclasses.replace(turn, tool_calls=turn.tool_calls + [award])))
+    assert results["forbidden_tools"].detail == "used get_award"

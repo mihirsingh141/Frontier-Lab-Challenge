@@ -20,6 +20,7 @@ import mlflow
 from eval.cases import Case, load_cases
 from eval.checks import CheckResult, run_code_checks
 from eval.judge import Judge, LlmJudge, run_judge_checks
+from eval.process_checks import run_process_checks
 from eval.report import log_scores, to_row, write_results
 from eval.trace_reader import TurnTrace, read_turn
 from eval.trace_store import TraceNotFound, connect, find_turn_traces, require_mlflow
@@ -57,7 +58,9 @@ async def run(cases: list[Case], model: str, judge: Judge | None, judge_name: st
             for key, value in ((TAG_RUN, run_name), (TAG_CASE, case.id), (TAG_MODEL, model)):
                 mlflow.set_trace_tag(trace.info.trace_id, key, value)
             rows.append(await score(case, read_turn(trace), judge, judge_name, error))
-            print(f"    {'pass' if rows[-1]['passed'] else 'FAIL'}", flush=True)
+            row = rows[-1]
+            print(f"    answer {'pass' if row['answer_passed'] else 'FAIL'}, "
+                  f"process {'pass' if row['process_passed'] else 'FAIL'}", flush=True)
     return rows
 
 
@@ -83,7 +86,7 @@ async def rescore(run_name: str, judge: Judge | None, judge_name: str | None,
 
 async def score(case: Case, turn: TurnTrace, judge: Judge | None, judge_name: str | None,
                 error: str | None) -> dict:
-    results: list[CheckResult] = run_code_checks(case, turn)
+    results: list[CheckResult] = run_code_checks(case, turn) + run_process_checks(case, turn)
     if judge and case.judge:
         mlflow.tracing.disable()  # the judge's own model calls would clutter the experiment
         try:

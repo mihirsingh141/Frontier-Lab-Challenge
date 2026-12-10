@@ -1,5 +1,6 @@
-"""Code checks: cheap and certain. Each takes a case and the turn read from its trace and
-returns one CheckResult. Only the checks a case asks for are run."""
+"""Answer checks in code: cheap and certain. Each takes a case and the turn read from its
+trace and returns one CheckResult. Only the checks a case asks for are run. How the agents
+got there is checked in process_checks."""
 
 import re
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ class CheckResult:
     passed: bool
     detail: str
     source: str = "code"  # "code" or "judge"
+    kind: str = "answer"  # "answer" (what the user got) or "process" (how the agents got there)
 
 
 def run_code_checks(case: Case, turn: TurnTrace) -> list[CheckResult]:
@@ -26,8 +28,6 @@ def run_code_checks(case: Case, turn: TurnTrace) -> list[CheckResult]:
     results = [CheckResult("completed", True, f"{turn.seconds:.0f}s")]
     if case.expect_decline is not None:
         results.append(check_decline(case.expect_decline, turn))
-    if case.analysts:
-        results.append(check_analysts(case, turn))
     if case.facts:
         results.append(check_facts(case, turn))
     if case.cited_kinds:
@@ -46,18 +46,6 @@ def check_decline(expected: bool, turn: TurnTrace) -> CheckResult:
     if expected:
         return CheckResult("declined", declined, shape)
     return CheckResult("answered", bool(turn.verified), shape)
-
-
-def check_analysts(case: Case, turn: TurnTrace) -> CheckResult:
-    called = set(turn.analysts)
-    missing = [a for a in case.analysts.required if a not in called]
-    extra = [a for a in case.analysts.forbidden if a in called]
-    problems = []
-    if missing:
-        problems.append(f"missing {', '.join(missing)}")
-    if extra:
-        problems.append(f"unneeded {', '.join(extra)}")
-    return CheckResult("analysts", not problems, "; ".join(problems) or f"called {', '.join(turn.analysts)}")
 
 
 def check_facts(case: Case, turn: TurnTrace) -> CheckResult:

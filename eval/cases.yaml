@@ -41,6 +41,15 @@
 
   max_rejected: 0                          # report it, but more than 0 means a retry happened
 
+  # Process checks -----------------------------------------------------------------------
+  # tool_errors (limit 0), handoff_inputs and skill_first run on every case.
+  handoff_must_include:
+    rules-analyst: ["2023-01-24"]          # the signing date, passed on from the spending analyst
+  tool_args:
+    get_rule: {section: "6.302", as_of: "2023-01-24"}
+  forbidden_tools: [get_award, get_award_transactions]   # the award is in the baseline
+  max_tool_calls: 12                       # recorded runs used 7 and 8; 12 allows a retry or two
+
   # LLM judge ---------------------------------------------------------------------------
   judge:
     - faithful                             # each finding supported by its cited record text

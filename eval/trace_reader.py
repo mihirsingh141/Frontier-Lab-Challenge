@@ -5,7 +5,9 @@ Shape of a turn's trace (LangChain autolog, checked on a real trace on 2026-12-1
   rejected findings, sources, and the evidence (record_id -> tool text) the verifier used.
 - Every tool call is a TOOL span named after the tool. A hand-off is the `task` tool, with
   the analyst in `inputs.subagent_type`.
-- Spans run by an analyst carry `metadata.lc_agent_name`; the orchestrator's do not.
+- Spans run by an analyst carry `metadata.lc_agent_name`; the orchestrator's do not. An
+  analyst's tool spans also carry `metadata.lc_subagent_tool_call_id`, the `tool_call_id` of
+  the hand-off they ran under, so tool calls group exactly by hand-off.
 - Model calls are CHAT_MODEL spans with the model name and token usage.
 
 Span parents are NOT used: with `run_tracer_inline` they follow execution order, not who
@@ -27,6 +29,7 @@ HANDOFF_TOOL = "task"
 @dataclass(frozen=True)
 class ToolCall:
     agent: str  # analyst name, or "orchestrator"
+    handoff_id: str | None  # the hand-off this call ran under; None for the orchestrator
     name: str
     inputs: dict
     output: str  # the text the tool returned (MCP tools return JSON text)
@@ -36,6 +39,7 @@ class ToolCall:
 
 @dataclass(frozen=True)
 class Handoff:
+    call_id: str
     analyst: str
     task: str  # the brief the orchestrator wrote
     result: str  # the analyst's JSON report, or the failure message
@@ -75,6 +79,10 @@ class TurnTrace:
     def calls(self, name: str) -> list[ToolCall]:
         return [call for call in self.tool_calls if call.name == name]
 
+    def calls_in(self, handoff: Handoff) -> list[ToolCall]:
+        """The tool calls the analyst made for this hand-off, in order."""
+        return [call for call in self.tool_calls if call.handoff_id == handoff.call_id]
+
 
 def read_turn(trace: Trace) -> TurnTrace:
     spans = sorted(trace.data.spans, key=lambda span: span.start_time_ns)
@@ -94,13 +102,16 @@ def read_turn(trace: Trace) -> TurnTrace:
             ok = span.status.status_code.name != "ERROR" and not failed
             if span.name == HANDOFF_TOOL:
                 handoffs.append(Handoff(
+                    call_id=span.get_attribute("tool_call_id") or "",
                     analyst=inputs.get("subagent_type", "unknown"),
                     task=inputs.get("description", ""),
                     result=output, ok=ok, seconds=_seconds(span),
                 ))
             else:
+                metadata = span.get_attribute("metadata") or {}
                 tool_calls.append(ToolCall(
-                    agent=_agent(span), name=span.name, inputs=inputs,
+                    agent=_agent(span), handoff_id=metadata.get("lc_subagent_tool_call_id"),
+                    name=span.name, inputs=inputs,
                     output=output, ok=ok, seconds=_seconds(span),
                 ))
 

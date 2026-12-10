@@ -32,11 +32,14 @@ class Analysts(BaseModel):
 
 
 class Case(BaseModel):
-    """Every check is optional: a case lists only the ones that apply to it."""
+    """Every check is optional: a case lists only the ones that apply to it. The generic
+    process checks (tool errors, hand-off inputs, skill first) run on every case."""
 
     id: str
     category: str
     question: str
+
+    # Answer: what the user got
     expect_decline: bool | None = None
     analysts: Analysts | None = None
     facts: list[Fact] = []
@@ -44,6 +47,13 @@ class Case(BaseModel):
     record_id_contains: list[str] = []  # e.g. the date a rule must be read as of
     max_rejected: int | None = None
     judge: list[JudgeCheck] = []
+
+    # Process: how the agents got there
+    max_tool_errors: int = 0  # raise it where an error is the right path (a missing package)
+    handoff_must_include: dict[str, list[str]] = {}  # analyst -> exact values its first brief needs
+    tool_args: dict[str, dict[str, str]] = {}  # tool -> arguments at least one call must use
+    forbidden_tools: list[str] = []
+    max_tool_calls: int | None = None  # data tool calls, skill reads not counted
 
 
 def load_cases(path: Path = CASES_FILE, only: list[str] | None = None) -> list[Case]:
