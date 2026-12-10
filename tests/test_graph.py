@@ -115,3 +115,9 @@ def test_a_retry_keeps_the_first_reply():
     service = ReviewService(build_review_graph(Replies(), CitationVerifier(), build_memory_saver()))
     answer = asyncio.run(service.review("question", "c1")).answer
     assert answer.startswith("Here is the ranking.") and "Corrected" not in answer
+
+
+def test_a_claim_without_citations_is_rejected_not_an_error():
+    finding_without_source = Finding(claim="no documents were found")
+    verified, rejected = CitationVerifier().verify([finding_without_source], {})
+    assert verified == [] and rejected[0].reason == "no citation"

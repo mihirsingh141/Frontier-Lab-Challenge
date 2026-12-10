@@ -28,7 +28,9 @@ class CitationVerifier(Verifier):
         verified, rejected = [], []
         for finding in findings:
             unknown = [c.record_id for c in finding.citations if c.record_id not in evidence]
-            if unknown:
+            if not finding.citations:
+                rejected.append(Rejection(finding=finding, reason="no citation"))
+            elif unknown:
                 reason = f"cited records never retrieved: {', '.join(unknown)}"
                 rejected.append(Rejection(finding=finding, reason=reason))
             else:

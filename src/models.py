@@ -13,8 +13,9 @@ class Citation(BaseModel):
 
 class Finding(BaseModel):
     claim: str
-    # Required: a claim without a source is not a valid finding
-    citations: list[Citation] = Field(min_length=1)
+    # A claim needs a source, but that is checked by the verifier, not here: a schema
+    # error would fail the whole answer, while a rejected claim is retried or dropped alone
+    citations: list[Citation] = []
 
 
 class Rejection(BaseModel):

@@ -119,7 +119,9 @@ class DocumentService:
         indexed = self._library.solicitations()
         return (
             f"No documents are indexed for {number}. Documents are indexed for: "
-            f"{', '.join(indexed) or 'none'}. Say so rather than guessing what they contain."
+            f"{', '.join(indexed) or 'none'}. Documents are filed by solicitation number, not "
+            "contract number: if you were given a contract number, report in gaps that you need "
+            "its solicitation number. Do not guess which package belongs to a contract."
         )
 
     @staticmethod
