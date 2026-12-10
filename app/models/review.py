@@ -2,6 +2,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from src.agents.verifier import Verification
 from src.models import Finding, Source
 
 
@@ -12,6 +13,9 @@ class ReviewRequest(BaseModel):
     conversation_id: UUID | None = None
     # "provider/model" from GET /models; omit for the default. Can differ per message.
     model: str | None = Field(default=None, max_length=100)
+    # simple: every finding cites a record a tool returned. deep: also, a model checks each
+    # finding against the full text of its cited records (slower). Can differ per message.
+    verification: Verification = "simple"
 
 
 class ReviewResponse(BaseModel):

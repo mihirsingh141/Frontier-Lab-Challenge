@@ -20,7 +20,10 @@ class Finding(BaseModel):
 
 class Rejection(BaseModel):
     finding: Finding
-    reason: str
+    reason: str  # told to the orchestrator so it can fix the claim
+    # A fixed label such as "wrong number or date": safe to show in progress steps, unlike the
+    # reason, which the deep verifier writes after reading untrusted records
+    category: str = ""
 
 
 class InvestigationOutput(BaseModel):

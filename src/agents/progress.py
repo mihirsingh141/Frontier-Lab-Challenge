@@ -6,6 +6,7 @@ results are untrusted, and a step list is for following progress, not for readin
 """
 
 import time
+from collections import Counter
 from pathlib import PurePosixPath
 from typing import Literal
 
@@ -56,10 +57,11 @@ def describe_tool(name: str, args: dict) -> str:
 
 
 class ProgressTracker:
-    """Feed it every event of one turn; it returns a step for the events worth showing."""
+    """Feed it every event of one turn; it returns a step for the events worth showing.
+    deep: the turn uses deep verification, which takes seconds, so its start is shown too."""
 
-    def __init__(self) -> None:
-        self._started = time.monotonic()
+    def __init__(self, deep: bool = False) -> None:
+        self._started, self._deep = time.monotonic(), deep
         # run_id of each running hand-off -> (analyst, start time), to report its duration
         self._handoffs: dict[str, tuple[str, float]] = {}
 
@@ -85,11 +87,20 @@ class ProgressTracker:
             agent = agent_label(event.get("metadata", {}).get("lc_agent_name"))
             return ProgressStep(kind="tool", agent=agent, text=describe_tool(name, data.get("input") or {}), at=now)
 
-        if kind == "on_chain_end" and name == "verifier" and event.get("metadata", {}).get("langgraph_node") == "verifier":
+        is_verifier = name == "verifier" and event.get("metadata", {}).get("langgraph_node") == "verifier"
+        if kind == "on_chain_start" and is_verifier and self._deep:
+            findings = len((data.get("input") or {}).get("findings", []))
+            return ProgressStep(kind="verify", agent="Verifier", text=f"deep check of {findings} claim(s)", at=now)
+
+        if kind == "on_chain_end" and is_verifier:
             output = data.get("output") or {}
-            rejected = len(output.get("rejected", []))
+            rejected = output.get("rejected", [])
             text = f"{len(output.get('verified', []))} claim(s) passed"
             if rejected:
-                text += f", {rejected} rejected"
+                # Fixed category labels only: the reasons quote untrusted records
+                counts = Counter(r.category or "rejected" for r in rejected)
+                text += f", {len(rejected)} rejected (" + ", ".join(f"{n} {c}" for c, n in counts.items()) + ")"
+            if output.get("unchecked"):
+                text += f", {len(output['unchecked'])} not deep-checked"
             return ProgressStep(kind="verify", agent="Verifier", text=text, at=now)
         return None

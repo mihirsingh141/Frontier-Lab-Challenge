@@ -107,12 +107,29 @@ def model_picker() -> None:
         st.caption("Used for your next message. The conversation keeps its memory when you switch.")
 
 
+VERIFICATION = {"simple": "Simple", "deep": "Deep"}
+
+
+def verification_picker() -> None:
+    """Simple or deep verification for the next message."""
+    st.segmented_control(
+        "Verification", list(VERIFICATION), format_func=VERIFICATION.get,
+        key="verification", default="simple", width="stretch",
+        help=(
+            "Simple: every finding must cite a record a tool really returned (instant). "
+            "Deep: also, a model reads each finding next to the records it cites and rejects "
+            "wrong numbers, wrong contracts and overstatements (a few seconds more)."
+        ),
+    )
+
+
 def sidebar() -> None:
     with st.sidebar:
         if st.button("New conversation", use_container_width=True):
             st.session_state.history = []
             st.session_state.conversation_id = None
         model_picker()
+        verification_picker()
         st.caption(f"Conversation: {st.session_state.conversation_id or 'not started'}")
         st.divider()
         conversations = past_conversations()
@@ -223,6 +240,8 @@ def open_stream(question: str | None):
         payload = {
             "question": question, "conversation_id": st.session_state.conversation_id,
             "model": st.session_state.get("model"),  # None: the API's default
+            # None if the user deselected both options: fall back to simple
+            "verification": st.session_state.get("verification") or "simple",
         }
         return httpx.stream("POST", f"{API_URL}/reviews/stream", json=payload, timeout=timeout)
     return httpx.stream("GET", f"{API_URL}/reviews/{st.session_state.conversation_id}/stream", timeout=timeout)

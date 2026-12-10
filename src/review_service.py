@@ -12,7 +12,7 @@ from src.agents.graph import build_review_graph, new_turn
 from src.agents.orchestrator import DeepAgentOrchestrator
 from src.agents.progress import ProgressStep, ProgressTracker
 from src.agents.turn_log import TurnLog
-from src.agents.verifier import CitationVerifier
+from src.agents.verifier import CitationVerifier, EvidenceVerifier, Verification, Verifier
 from src.config import load_app_config, settings
 from src.models import ReviewResult
 from src.utils.checkpointer.conversation_store import ConversationStore
@@ -30,8 +30,10 @@ class ReviewService:
         graph: CompiledStateGraph,
         conversations: ConversationStore | None = None,
         tracer: BaseTracer | None = None,
+        verification: Verification = "simple",
     ) -> None:
         self._graph, self._conversations = graph, conversations
+        self._deep = verification == "deep"
         self._tracer = tracer or NoTracer(settings, load_app_config())
 
     async def review(
@@ -42,7 +44,7 @@ class ReviewService:
     ) -> ReviewResult:
         # thread_id tells the checkpointer which conversation's state to load and save
         config = {"configurable": {"thread_id": conversation_id}}
-        tracker, turn_log, state = ProgressTracker(), TurnLog(conversation_id, question), None
+        tracker, turn_log, state = ProgressTracker(self._deep), TurnLog(conversation_id, question), None
         try:
             with self._tracer.conversation(conversation_id):  # the trace is filed under this conversation
                 # Same run as ainvoke, but every step (including inside the sub-agents) is also
@@ -99,9 +101,12 @@ def build_review_service(
     conversations: ConversationStore | None = None,
     tracer: BaseTracer | None = None,
     choice: str | None = None,
+    verification: Verification = "simple",
 ) -> ReviewService:
     """choice: "provider/model" from config.models; the default if None. The same model runs
-    the orchestrator and the analysts (a separate client each, so their settings can differ)."""
+    the orchestrator, the analysts and the deep verifier (a separate client each, so their
+    settings can differ). verification: "simple" (citations) or "deep" (citations, then a
+    model checks each finding against its cited records)."""
     config = load_app_config()
     provider, model_name = (choice or config.models.default).split("/", 1)
     model = create_chat_model(provider, model_name, settings)
@@ -110,6 +115,9 @@ def build_review_service(
         model, child, config.summarize_at_tokens, config.keep_messages,
         tools=tools, use_skills=True,
     )
-    verifier = CitationVerifier()
+    verifier: Verifier = (
+        EvidenceVerifier(create_chat_model(provider, model_name, settings))
+        if verification == "deep" else CitationVerifier()
+    )
     graph = build_review_graph(orchestrator, verifier, checkpointer)
-    return ReviewService(graph, conversations, tracer)
+    return ReviewService(graph, conversations, tracer, verification)

@@ -33,17 +33,17 @@ from src.utils.llm_provider.base import create_chat_model
 from src.utils.tracing import create_tracer
 
 DEFAULT_JUDGE = "anthropic/claude-sonnet-5-5"
-TAG_RUN, TAG_CASE, TAG_MODEL = "eval.run", "eval.case", "eval.model"
+TAG_RUN, TAG_CASE, TAG_MODEL, TAG_VERIFICATION = "eval.run", "eval.case", "eval.model", "eval.verification"
 
 
 async def run(cases: list[Case], model: str, judge: Judge | None, judge_name: str | None,
-              run_name: str, experiment_id: str) -> list[dict]:
+              run_name: str, experiment_id: str, verification: str = "simple") -> list[dict]:
     config = load_app_config()
     tracer = create_tracer(settings, config)
     tracer.start()  # before the agents are built, so autologging sees every call
     rows = []
     async with McpToolbox() as toolbox:
-        service = build_review_service(build_memory_saver(), toolbox.tools, None, tracer, model)
+        service = build_review_service(build_memory_saver(), toolbox.tools, None, tracer, model, verification)
         for number, case in enumerate(cases, 1):
             print(f"[{number}/{len(cases)}] {case.id}", flush=True)
             conversation_id, error = str(uuid4()), None
@@ -56,7 +56,8 @@ async def run(cases: list[Case], model: str, judge: Judge | None, judge_name: st
             except TraceNotFound as missing:
                 rows.append(to_row(case, None, [], error or str(missing)))
                 continue
-            for key, value in ((TAG_RUN, run_name), (TAG_CASE, case.id), (TAG_MODEL, model)):
+            tags = ((TAG_RUN, run_name), (TAG_CASE, case.id), (TAG_MODEL, model), (TAG_VERIFICATION, verification))
+            for key, value in tags:
                 mlflow.set_trace_tag(trace.info.trace_id, key, value)
             rows.append(await score(case, read_turn(trace), judge, judge_name, error))
             row = rows[-1]
@@ -106,6 +107,8 @@ def main() -> None:
     parser.add_argument("--case", action="append", help="run only this case id (repeatable)")
     parser.add_argument("--judge", default=DEFAULT_JUDGE, help=f"provider/model (default {DEFAULT_JUDGE})")
     parser.add_argument("--no-judge", action="store_true", help="code checks only")
+    parser.add_argument("--verification", choices=["simple", "deep"], default="simple",
+                        help="how findings are verified during the run (default simple)")
     args = parser.parse_args()
     configure_logging()  # each case's hand-offs and tool calls show as it runs
 
@@ -129,10 +132,11 @@ def main() -> None:
         if args.model not in config.models.all():
             raise SystemExit(f"Unknown model. Choose from: {', '.join(config.models.all())}")
         model = args.model
-        run_name = f"{datetime.now():%Y-%m-%d-%H%M}-{model.replace('/', '-')}"
-        rows = asyncio.run(run(load_cases(only=args.case), model, judge, judge_name, run_name, experiment_id))
+        run_name = f"{datetime.now():%Y-%m-%d-%H%M}-{model.replace('/', '-')}-{args.verification}"
+        rows = asyncio.run(run(load_cases(only=args.case), model, judge, judge_name, run_name, experiment_id,
+                               args.verification))
 
-    header = {"Model": model, "Judge": judge_name or "none (code checks only)",
+    header = {"Model": model, "Verification": args.verification if not args.rescore else "as run", "Judge": judge_name or "none (code checks only)",
               "Run": run_name, "MLflow filter": f"tags.`{TAG_RUN}` = '{args.rescore or run_name}'"}
     summary = write_results(run_name, header, rows)
     print(summary.read_text())

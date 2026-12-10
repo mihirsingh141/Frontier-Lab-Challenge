@@ -26,7 +26,7 @@ def submit(runner: TurnRunner, services: ReviewServices, request: ReviewRequest)
     try:
         # The model is picked per message; the conversation's memory carries over
         model = request.model or services.default()
-        service = services.get(model)
+        service = services.get(model, request.verification)
     except UnknownModel as error:
         raise HTTPException(422, str(error)) from error
     try:

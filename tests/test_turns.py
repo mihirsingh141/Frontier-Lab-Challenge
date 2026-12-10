@@ -114,6 +114,9 @@ def event(kind, name, run_id="r1", data=None, agent=None, node=None):
 
 
 def test_progress_shows_handoffs_tools_and_the_verifier():
+    from src.models import Finding, Rejection
+
+    rejection = Rejection(finding=Finding(claim="x"), reason="wrong number or date: says 3", category="wrong number or date")
     tracker = ProgressTracker()
     brief = {"subagent_type": "spending-analyst", "description": "Find award 36C26124C0093"}
     steps = [
@@ -121,13 +124,13 @@ def test_progress_shows_handoffs_tools_and_the_verifier():
         tracker.step(event("on_tool_start", "get_award", "t2", {"input": {"award_id": "36C26124C0093"}}, "spending-analyst")),
         tracker.step(event("on_chat_model_start", "ChatOpenAI", "t3")),  # not a step
         tracker.step(event("on_tool_end", "task", "t1")),
-        tracker.step(event("on_chain_end", "verifier", "t4", {"output": {"verified": [1, 2], "rejected": [3]}}, node="verifier")),
+        tracker.step(event("on_chain_end", "verifier", "t4", {"output": {"verified": [1, 2], "rejected": [rejection]}}, node="verifier")),
     ]
     assert [s.kind if s else None for s in steps] == ["delegate", "tool", None, "done", "verify"]
     assert (steps[0].agent, steps[0].text) == ("Orchestrator", "→ Spending analyst: Find award 36C26124C0093")
     assert (steps[1].agent, steps[1].text) == ("Spending analyst", "get_award 36C26124C0093")
     assert steps[3].agent == "Spending analyst" and steps[3].text.startswith("finished (")
-    assert (steps[4].agent, steps[4].text) == ("Verifier", "2 claim(s) passed, 1 rejected")
+    assert (steps[4].agent, steps[4].text) == ("Verifier", "2 claim(s) passed, 1 rejected (1 wrong number or date)")
 
 
 def test_tool_descriptions_stay_short_and_name_the_thing_asked_for():
@@ -166,3 +169,10 @@ def test_the_turn_log_writes_handoffs_tool_calls_and_a_summary(caplog):
     assert 'Spending analyst: query the baseline database' in lines[2] and 'FAILED: column "x" does not exist' in lines[2]
     assert "Spending analyst: finished (" in lines[3]
     assert "2 finding(s), 0 rejected, 1 model calls, 120 tokens, 1 tool calls (1 failed)" in lines[4]
+
+
+def test_deep_verification_shows_its_start_as_a_step():
+    start = event("on_chain_start", "verifier", "v", {"input": {"findings": [1, 2, 3]}}, node="verifier")
+    assert ProgressTracker().step(start) is None  # the simple check is instant
+    step = ProgressTracker(deep=True).step(start)
+    assert (step.agent, step.text) == ("Verifier", "deep check of 3 claim(s)")

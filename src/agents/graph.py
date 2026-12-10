@@ -31,6 +31,7 @@ class ReviewState(TypedDict):
     verified: list[Finding]  # accumulates across attempts
     rejected: list[Rejection]  # from the latest attempt
     attempts: int
+    unchecked: list[Finding]  # shown, but the deep check could not run on them
     answer: str
     sources: list[Source]  # what the answer's [n] markers point to
 
@@ -46,11 +47,11 @@ def new_turn(question: str) -> dict:
     # evidence, unreported and stopped are left out on purpose: the checkpointer keeps them
     return {
         "question": question, "reply": "", "findings": [], "verified": [],
-        "rejected": [], "attempts": 0, "answer": "", "sources": [],
+        "rejected": [], "attempts": 0, "unchecked": [], "answer": "", "sources": [],
     }
 
 
-def build_report(reply: str, verified: list[Finding], sources: list[Source]) -> str:
+def build_report(reply: str, verified: list[Finding], sources: list[Source], unchecked: int = 0) -> str:
     # Plain code: the checked reply, then verified claims only, each marked with the
     # numbers of its sources (the full source list is returned alongside)
     numbers = {s.record_id: s.number for s in sources}
@@ -60,7 +61,11 @@ def build_report(reply: str, verified: list[Finding], sources: list[Source]) -> 
         return ", ".join(str(n) for n in cited)
 
     bullets = "\n".join(f"- {f.claim} [{marks(f)}]" for f in verified)
-    parts = [part for part in (reply.strip(), bullets) if part]
+    note = (
+        f"_The deep check could not run on {unchecked} finding(s); they passed the citation check only._"
+        if unchecked else ""
+    )
+    parts = [part for part in (reply.strip(), bullets, note) if part]
     return "\n\n".join(parts) or "No supported findings."
 
 
@@ -86,16 +91,19 @@ def build_review_graph(
             "stopped": "",  # told now
         }
 
-    def verify(state: ReviewState) -> dict:
-        passed, failed = verifier.verify(state["findings"], state["evidence"])
-        new = [f for f in passed if f not in state["verified"]]
-        return {"verified": state["verified"] + new, "rejected": failed}
+    async def verify(state: ReviewState) -> dict:
+        result = await verifier.verify(state["findings"], state["evidence"])
+        new = [f for f in result.verified if f not in state["verified"]]
+        return {
+            "verified": state["verified"] + new, "rejected": result.rejected,
+            "unchecked": state["unchecked"] + [f for f in result.unchecked if f not in state["unchecked"]],
+        }
 
     def report(state: ReviewState) -> dict:
         sources = number_sources(state["verified"], state["evidence"])
         return {
             # The reply is shown as written: only findings are checked for now
-            "answer": build_report(state["reply"], state["verified"], sources),
+            "answer": build_report(state["reply"], state["verified"], sources, len(state["unchecked"])),
             "sources": sources,
             "unreported": state["rejected"],
         }

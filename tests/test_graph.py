@@ -93,6 +93,8 @@ def test_report_shows_reply_then_verified_claims():
     assert build_report("Here is what I found.", [claim], sources) == "Here is what I found.\n\n- Obligated 5 [1]"
     assert build_report("Hello! Which contract?", [], []) == "Hello! Which contract?"
     assert build_report("", [], []) == "No supported findings."
+    # Deep check could not run on a finding: it is shown, with a note saying so
+    assert build_report("", [claim], sources, unchecked=1).endswith("they passed the citation check only._")
 
 
 def test_a_retry_keeps_the_first_reply():
@@ -109,8 +111,8 @@ def test_a_retry_keeps_the_first_reply():
 
 def test_a_claim_without_citations_is_rejected_not_an_error():
     finding_without_source = Finding(claim="no documents were found")
-    verified, rejected = CitationVerifier().verify([finding_without_source], {})
-    assert verified == [] and rejected[0].reason == "no citation"
+    result = asyncio.run(CitationVerifier().verify([finding_without_source], {}))
+    assert result.verified == [] and result.rejected[0].reason == "no citation"
 
 
 def test_a_stopped_turn_is_saved_and_the_agent_is_told_next_turn():

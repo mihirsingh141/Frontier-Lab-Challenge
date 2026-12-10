@@ -19,7 +19,7 @@ This assistant answers questions about VA construction contracts and assembles c
 **Left for the brief:**
 
 1. **Evaluation set: 22 cases written, first full run next.** `eval/run.py` runs cases, scores each turn from its MLflow trace (answer and process checks in code, plus an LLM judge) and writes results. Injection is tested only through the question (no planted document).
-2. **Verifier agent:** a model that judges each finding and the reply against the cited records (binary pass/fail). Only the citation check runs today.
+2. **Deep verification:** built 2026-12-10. Picked per message (Simple / Deep in the UI). Next: planted-error cases to measure how many wrong claims it catches and how many good ones it wrongly rejects; the reply is still not checked.
 3. **Scope rule:** built 2026-12-10 (prompt only); to be measured in the evaluation.
 4. **Token budget per turn:** not built (a step limit and per-call token caps are).
 5. **README and demo:** demo path of 2–3 questions, warm caches, recorded backup, architecture diagram updated.
@@ -46,7 +46,7 @@ More, grouped by which analysts they need, under *Multi-analyst demo questions* 
 Streamlit UI  --HTTP (JSON lines)-->  FastAPI
                                         |  TurnRunner: one queue per conversation, Stop, reconnect
                                         v
-                    review graph:  Orchestrator  ->  Verifier (code)  ->  Report
+                    review graph:  Orchestrator  ->  Verifier (simple: code; deep: code + model)  ->  Report
                                         |               ^ one retry with the reasons
                                         |-- Spending analyst
                                         |-- Document analyst
@@ -59,7 +59,7 @@ Streamlit UI  --HTTP (JSON lines)-->  FastAPI
 
 - **Orchestrator:** a Deep Agent. It only delegates (`task` tool) and writes findings; it has no data tools. It asks the spending analyst for values other analysts need (solicitation number, signing date) and re-delegates when an analyst reports a gap another can fill. Independent tasks run in parallel.
 - **Analysts** return short structured facts (`AnalystReport`: facts with record IDs, and gaps), not prose.
-- **Verifier:** plain code, always runs, outside the agent. Today it only checks that each finding cites records a tool really returned. Rejected findings go back once with the reasons; the rest are dropped.
+- **Verifier:** always runs, outside the agent, picked per message. Simple: code checks that each finding cites records a tool really returned. Deep: that check, then one model call per remaining finding (in parallel) with the full text of its cited records, returning a verdict (supported, wrong number or date, wrong contract, vendor or source, claims more than the sources say, not in the sources) and a one-sentence reason. Rejected findings go back once with the reasons; the rest are dropped. If a deep check call fails, the finding keeps its citation result and the answer says so.
 - **Report:** code builds the answer from the reply and verified findings, numbers the sources [1], [2] and labels them from the stored records (never from the model).
 - **Evidence:** every tool result is recorded per turn (and kept across the conversation), so the agent cannot alter what the verifier checks against.
 - **Model:** picked per message in the UI from a list in `config.yaml` (OpenAI and Anthropic); one model runs every agent in a turn; a conversation can switch model.
@@ -155,7 +155,8 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 | Area | Status |
 |---|---|
 | Read-only tools, read-only database role, input validation (question length, IDs, model from a list) | Built |
-| Citation verification (cited records were really returned) | Built. Figure check removed 2026-12-10; verifier agent next |
+| Citation verification (cited records were really returned) | Built |
+| Deep verification (a model checks each finding against its cited records) | Built 2026-12-10; planted-error cases next |
 | Off-topic requests declined | Built: scope rule in the orchestrator prompt (7 of 8 live checks as intended; a DoD question got the generic decline instead of naming the VA-only data) |
 | Step limit (40 per agent run), per-request timeouts, retries with backoff and jitter, stale cache when an API is down | Built |
 | Queue cap per conversation, Stop, turns that survive a closed tab | Built |
@@ -191,7 +192,7 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 
 - **Chat memory:** inside the Deep Agent, per conversation, in Postgres; summarized past 60k tokens. The outer graph keeps evidence and tells the agent about rejected or stopped turns.
 - **In-memory queue:** fine for one API process; a restart loses queued messages, and several workers would need Redis or a Postgres table.
-- **Verification gap:** until the verifier agent exists, numbers, names and wording in findings are not checked, and the reply is not checked at all.
+- **Verification gap:** in simple mode, numbers, names and wording in findings are not checked. In both modes the reply is not checked (it should hold no facts). The deep verifier uses the same model as the turn, so its errors may line up with the orchestrator's; records over 20,000 characters are cut before it sees them.
 - **Model behavior:** prompts were tuned on gpt-6-luna; other models answer correctly but differently. The evaluation should compare them.
 - **Thresholds:** peer band (half to double the original amount) and minimum peer count are placeholders to justify.
 - **Regulations:** check recent acquisition rule revisions before calling any rule current.

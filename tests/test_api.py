@@ -33,8 +33,9 @@ class FakeServices:
     def default(self):
         return "openai/m1"
 
-    def get(self, choice):
+    def get(self, choice, verification="simple"):
         self.asked.append(choice)
+        self.verification = verification
         if choice not in (None, "openai/m1", "anthropic/m2"):
             raise UnknownModel(f"Unknown or unavailable model {choice!r}. See GET /models.")
         return self.service
@@ -172,6 +173,16 @@ def test_a_message_can_name_a_listed_model_only():
     assert response.status_code == 422 and "GET /models" in response.json()["detail"]
 
 
+def test_a_message_picks_simple_or_deep_verification():
+    services = FakeServices(FakeService)
+    app.dependency_overrides[get_review_services] = lambda: services
+    client.post("/reviews", json={"question": "hi"})
+    assert services.verification == "simple"  # the default
+    client.post("/reviews", json={"question": "hi", "verification": "deep"})
+    assert services.verification == "deep"
+    assert client.post("/reviews", json={"question": "hi", "verification": "thorough"}).status_code == 422
+
+
 def test_models_are_grouped_by_provider_and_need_a_key():
     from pydantic import SecretStr
 
@@ -179,7 +190,7 @@ def test_models_are_grouped_by_provider_and_need_a_key():
 
     models = ModelsConfig(default="openai/m1", choices={"openai": ["m1"], "anthropic": ["m2", "m3"]})
     keys = Settings(_env_file=None, openai_api_key="", anthropic_api_key=SecretStr("k"))
-    services = ReviewServices(lambda choice: FakeService(), models, keys)
+    services = ReviewServices(lambda choice, verification: FakeService(), models, keys)
     app.dependency_overrides[get_review_services] = lambda: services
     body = client.get("/models").json()
     # No OpenAI key: OpenAI is not offered, and the default falls back to the first usable model
