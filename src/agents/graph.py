@@ -92,10 +92,10 @@ def build_review_graph(
         return {"verified": state["verified"] + new, "rejected": failed}
 
     def report(state: ReviewState) -> dict:
-        reply = verifier.verify_reply(state["reply"], state["verified"], state["evidence"])
         sources = number_sources(state["verified"], state["evidence"])
         return {
-            "answer": build_report(reply, state["verified"], sources),
+            # The reply is shown as written: only findings are checked for now
+            "answer": build_report(state["reply"], state["verified"], sources),
             "sources": sources,
             "unreported": state["rejected"],
         }

@@ -127,7 +127,7 @@ Skills are written by hand and versioned in git.
 | Area | Status |
 |---|---|
 | Read-only tools, read-only database role, input validation | Built |
-| Citation and figure verification | Built |
+| Citation verification (cited records were really returned) | Built. Figure check removed 2026-12-11; verifier agent (claims and reply against their records) next |
 | Step limit (40 per agent run), per-request timeouts, retries with backoff and jitter | Built |
 | Token limit per run | Not built |
 | About 20 golden cases (figures, citations, refusals, planted injection); compare with a single-agent baseline | Not built |

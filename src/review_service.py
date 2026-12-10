@@ -11,7 +11,7 @@ from langgraph.graph.state import CompiledStateGraph
 from src.agents.graph import build_review_graph, new_turn
 from src.agents.orchestrator import DeepAgentOrchestrator
 from src.agents.progress import ProgressStep, ProgressTracker
-from src.agents.verifier import CitationVerifier, CompositeVerifier, FigureVerifier
+from src.agents.verifier import CitationVerifier
 from src.config import load_app_config, settings
 from src.models import ReviewResult
 from src.utils.checkpointer.conversation_store import ConversationStore
@@ -101,6 +101,6 @@ def build_review_service(
         model, child, config.summarize_at_tokens, config.keep_messages,
         tools=tools, use_skills=True,
     )
-    verifier = CompositeVerifier([CitationVerifier(), FigureVerifier()])
+    verifier = CitationVerifier()
     graph = build_review_graph(orchestrator, verifier, checkpointer)
     return ReviewService(graph, conversations, tracer)
