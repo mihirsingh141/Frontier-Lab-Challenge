@@ -2,23 +2,28 @@ from functools import lru_cache
 
 from fastapi import Request
 
+from app.model_choice import ReviewServices
 from app.turn_runner import TurnRunner
 from src.config import load_app_config, settings
 from src.ingest.awards.service import IngestService
 from src.ingest.awards.wiring import build_ingest_service
-from src.review_service import ReviewService, build_review_service
+from src.review_service import build_review_service
 from src.utils.checkpointer.conversation_store import ConversationStore
 
 
-def get_review_service(request: Request) -> ReviewService:
-    # Built once, on first request, so a missing model key doesn't stop the API starting.
-    # The checkpointer was opened at startup and lives as long as the app.
+def get_review_services(request: Request) -> ReviewServices:
+    # Each model's service is built on first use, so a missing key doesn't stop the API
+    # starting. The checkpointer was opened at startup and lives as long as the app.
     state = request.app.state
-    if not hasattr(state, "review_service"):
-        state.review_service = build_review_service(
-            state.checkpointer, state.tools, state.conversations, state.tracer
+    if not hasattr(state, "review_services"):
+        state.review_services = ReviewServices(
+            lambda choice: build_review_service(
+                state.checkpointer, state.tools, state.conversations, state.tracer, choice
+            ),
+            load_app_config().models,
+            settings,
         )
-    return state.review_service
+    return state.review_services
 
 
 def get_turn_runner(request: Request) -> TurnRunner:

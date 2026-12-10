@@ -69,11 +69,50 @@ def wait_for_api() -> None:
         st.rerun()  # the whole page, so the list is drawn
 
 
+def offered_models() -> dict | None:
+    """GET /models: the default and the models grouped by provider; None if unreachable."""
+    try:
+        response = httpx.get(f"{API_URL}/models", timeout=10)
+        response.raise_for_status()
+    except httpx.HTTPError:
+        return None
+    return response.json()
+
+
+def choose_model(choice: str) -> None:
+    st.session_state.model = choice
+
+
+def model_picker() -> None:
+    """A button showing the current model; it opens the models grouped under each provider.
+    The choice applies to the next message, and can change at any point in a conversation."""
+    offered = offered_models()
+    if not offered or not offered["groups"]:
+        return
+    labels = {g["provider"]: g["label"] for g in offered["groups"]}
+    choices = [f"{g['provider']}/{m}" for g in offered["groups"] for m in g["models"]]
+    if st.session_state.get("model") not in choices:  # first visit, or no longer offered
+        st.session_state.model = offered["default"]
+    provider, model = st.session_state.model.split("/", 1)
+    with st.popover(f"Model: {labels[provider]} · {model}", use_container_width=True):
+        for group in offered["groups"]:
+            st.markdown(f"**{plain(group['label'])}**")
+            for name in group["models"]:
+                choice = f"{group['provider']}/{name}"
+                st.button(
+                    name, key=f"model-{choice}", on_click=choose_model, args=(choice,),
+                    type="primary" if choice == st.session_state.model else "secondary",
+                    use_container_width=True,
+                )
+        st.caption("Used for your next message. The conversation keeps its memory when you switch.")
+
+
 def sidebar() -> None:
     with st.sidebar:
         if st.button("New conversation", use_container_width=True):
             st.session_state.history = []
             st.session_state.conversation_id = None
+        model_picker()
         st.caption(f"Conversation: {st.session_state.conversation_id or 'not started'}")
         st.divider()
         conversations = past_conversations()
@@ -181,7 +220,10 @@ def open_stream(question: str | None):
     # Steps can be far apart, but the API sends a heartbeat every second
     timeout = httpx.Timeout(10, read=60)
     if question is not None:
-        payload = {"question": question, "conversation_id": st.session_state.conversation_id}
+        payload = {
+            "question": question, "conversation_id": st.session_state.conversation_id,
+            "model": st.session_state.get("model"),  # None: the API's default
+        }
         return httpx.stream("POST", f"{API_URL}/reviews/stream", json=payload, timeout=timeout)
     return httpx.stream("GET", f"{API_URL}/reviews/{st.session_state.conversation_id}/stream", timeout=timeout)
 
@@ -199,7 +241,7 @@ class LiveView:
         self.stop_shown = False
         self.status = self.clock = None
         self.steps: list[dict] = []
-        self.question, self.started = "", time.time()
+        self.question, self.started, self.model = "", time.time(), ""
 
     def handle(self, event: dict) -> bool:
         """Draw one event; False when the conversation has gone idle."""
@@ -210,6 +252,7 @@ class LiveView:
             lines = [f"Queued: {plain(q)}" for q in event["questions"]]
             self.waiting.caption("  \n".join(lines) if lines else "")
         elif kind == "started":
+            self.model = event.get("model", "")
             self.begin(event["question"], event.get("elapsed", 0.0))
         elif kind == "step" and self.status is not None:
             self.steps.append(event)
@@ -247,7 +290,7 @@ class LiveView:
         user = {"role": "user", "text": event["question"]}
         if event["type"] == "finished":
             self.status.update(label=f"Done in {seconds}", state="complete", expanded=False)
-            note = seconds
+            note = f"{seconds} · {self.model}" if self.model else seconds
             if event["rejected_count"]:
                 note += f" · {event['rejected_count']} claim(s) failed verification and were left out"
             reply = {"role": "assistant", "text": event["answer"], "sources": sources_of(event),

@@ -40,6 +40,7 @@ class Queued:
 class Started:
     question: str
     elapsed: float = 0.0  # seconds it has been running, for a follower joining late
+    model: str = ""  # "provider/model" answering it
 
 
 @dataclass
@@ -72,6 +73,7 @@ class Turn:
     question: str
     service: ReviewService
     outcome: asyncio.Future  # resolves to Finished, Stopped or Failed
+    model: str = ""
     steps: list[ProgressStep] = field(default_factory=list)  # replayed to late followers
     started_at: float = 0.0  # time.monotonic() when it began running
 
@@ -91,14 +93,14 @@ class TurnRunner:
     def __init__(self) -> None:
         self._lines: dict[str, Line] = {}
 
-    def submit(self, service: ReviewService, question: str, conversation_id: str) -> Turn:
+    def submit(self, service: ReviewService, question: str, conversation_id: str, model: str = "") -> Turn:
         line = self._lines.get(conversation_id)
         if line is None:
             line = self._lines[conversation_id] = Line()
             line.worker = asyncio.create_task(self._work(conversation_id, line))
         elif len(line.waiting) >= MAX_QUEUED:
             raise QueueFull(conversation_id)
-        turn = Turn(question, service, asyncio.get_running_loop().create_future())
+        turn = Turn(question, service, asyncio.get_running_loop().create_future(), model)
         line.waiting.append(turn)
         if line.current is not None:  # it has to wait: tell whoever is watching
             self._publish(line, Queued(self._waiting(line)))
@@ -114,7 +116,7 @@ class TurnRunner:
         events.put_nowait(Queued(self._waiting(line)))
         if line.current is not None:
             turn = line.current
-            events.put_nowait(Started(turn.question, time.monotonic() - turn.started_at))
+            events.put_nowait(Started(turn.question, time.monotonic() - turn.started_at, turn.model))
             for step in line.current.steps:
                 events.put_nowait(step)
         line.followers.add(events)
@@ -145,7 +147,7 @@ class TurnRunner:
             turn = line.current = line.waiting.popleft()
             turn.started_at = time.monotonic()
             self._publish(line, Queued(self._waiting(line)))
-            self._publish(line, Started(turn.question))
+            self._publish(line, Started(turn.question, 0.0, turn.model))
 
             def on_step(step: ProgressStep, turn: Turn = turn) -> None:
                 turn.steps.append(step)

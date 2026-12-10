@@ -5,8 +5,9 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app.dependencies import get_conversation_store, get_review_service
+from app.dependencies import get_conversation_store, get_review_services
 from app.main import app
+from app.model_choice import ReviewServices, UnknownModel
 from src.agents.progress import ProgressStep
 from src.config import load_app_config
 from src.errors import ConfigError
@@ -23,10 +24,26 @@ class FakeService:
         return ReviewResult(answer=f"answer to {question}", findings=[], rejected=[])
 
 
+class FakeServices:
+    """Stands in for ReviewServices: any listed model gets the same fake service."""
+
+    def __init__(self, service_class) -> None:
+        self.service, self.asked = service_class(), []
+
+    def default(self):
+        return "openai/m1"
+
+    def get(self, choice):
+        self.asked.append(choice)
+        if choice not in (None, "openai/m1", "anthropic/m2"):
+            raise UnknownModel(f"Unknown or unavailable model {choice!r}. See GET /models.")
+        return self.service
+
+
 @pytest.fixture(autouse=True)
 def fake_service():
     # Tests must never call a real model
-    app.dependency_overrides[get_review_service] = FakeService
+    app.dependency_overrides[get_review_services] = lambda: FakeServices(FakeService)
     yield
     app.dependency_overrides.clear()
 
@@ -49,7 +66,7 @@ def test_setup_problem_is_reported():
     def broken():
         raise ConfigError("OPENAI_API_KEY is not set. Add it to .env.")
 
-    app.dependency_overrides[get_review_service] = broken
+    app.dependency_overrides[get_review_services] = broken
     response = client.post("/reviews", json={"question": "Review something"})
     assert response.status_code == 503
     assert "OPENAI_API_KEY" in response.json()["detail"]
@@ -129,7 +146,7 @@ def test_stream_reports_a_failed_turn_without_details():
         async def review(self, question, conversation_id, on_step=None):
             raise RuntimeError("secret internals")
 
-    app.dependency_overrides[get_review_service] = Broken
+    app.dependency_overrides[get_review_services] = lambda: FakeServices(Broken)
     with client.stream("POST", "/reviews/stream", json={"question": "hello"}) as response:
         failed = [line for line in stream_lines(response) if line["type"] == "failed"]
     assert failed == [{"type": "failed", "question": "hello", "detail": "The review failed. See the API log."}]
@@ -141,3 +158,32 @@ def test_following_or_stopping_an_idle_conversation():
     with client.stream("GET", f"/reviews/{conversation_id}/stream") as response:
         assert stream_lines(response) == [{"type": "idle"}]
     assert client.post(f"/reviews/{conversation_id}/cancel").json() == {"stopped": False}
+
+
+def test_a_message_can_name_a_listed_model_only():
+    services = FakeServices(FakeService)
+    app.dependency_overrides[get_review_services] = lambda: services
+    assert client.post("/reviews", json={"question": "hi", "model": "anthropic/m2"}).status_code == 200
+    assert services.asked == ["anthropic/m2"]
+    with client.stream("POST", "/reviews/stream", json={"question": "hi"}) as response:
+        started = next(line for line in stream_lines(response) if line["type"] == "started")
+    assert started["model"] == "openai/m1"  # the default, named so the UI can label the answer
+    response = client.post("/reviews", json={"question": "hi", "model": "openai/expensive"})
+    assert response.status_code == 422 and "GET /models" in response.json()["detail"]
+
+
+def test_models_are_grouped_by_provider_and_need_a_key():
+    from pydantic import SecretStr
+
+    from src.config import ModelsConfig, Settings
+
+    models = ModelsConfig(default="openai/m1", choices={"openai": ["m1"], "anthropic": ["m2", "m3"]})
+    keys = Settings(_env_file=None, openai_api_key="", anthropic_api_key=SecretStr("k"))
+    services = ReviewServices(lambda choice: FakeService(), models, keys)
+    app.dependency_overrides[get_review_services] = lambda: services
+    body = client.get("/models").json()
+    # No OpenAI key: OpenAI is not offered, and the default falls back to the first usable model
+    assert body == {"default": "anthropic/m2", "groups": [{"provider": "anthropic", "label": "Anthropic", "models": ["m2", "m3"]}]}
+    assert services.get("anthropic/m3") is services.get("anthropic/m3")  # built once
+    with pytest.raises(UnknownModel):
+        services.get("openai/m1")

@@ -10,6 +10,8 @@ class ReviewRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
     # Omit to start a new conversation; send it back to continue one
     conversation_id: UUID | None = None
+    # "provider/model" from GET /models; omit for the default. Can differ per message.
+    model: str | None = Field(default=None, max_length=100)
 
 
 class ReviewResponse(BaseModel):
@@ -22,3 +24,14 @@ class ReviewResponse(BaseModel):
 
 class CancelResponse(BaseModel):
     stopped: bool  # false if nothing was running or waiting
+
+
+class ModelGroup(BaseModel):
+    provider: str  # "openai"; a choice is "<provider>/<model>"
+    label: str  # "OpenAI"
+    models: list[str]
+
+
+class ModelsResponse(BaseModel):
+    default: str | None  # None if no provider has a key
+    groups: list[ModelGroup]

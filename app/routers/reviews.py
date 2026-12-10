@@ -6,12 +6,12 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
-from app.dependencies import get_review_service, get_turn_runner
+from app.dependencies import get_review_services, get_turn_runner
+from app.model_choice import ReviewServices, UnknownModel
 from app.models.review import CancelResponse, ReviewRequest, ReviewResponse
 from app.turn_runner import Event, Failed, Finished, Idle, Queued, QueueFull, Started, Stopped, TurnRunner
 from src.agents.progress import ProgressStep
 from src.models import ReviewResult
-from src.review_service import ReviewService
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
@@ -20,11 +20,17 @@ FULL = "Too many messages are already waiting in this conversation. Try again sh
 TICK_SECONDS = 1.0  # a heartbeat line when nothing else happens, so a reader can react to Stop
 
 
-def submit(runner: TurnRunner, service: ReviewService, request: ReviewRequest):
+def submit(runner: TurnRunner, services: ReviewServices, request: ReviewRequest):
     # Random IDs are hard to guess, but there is no authentication yet
     conversation_id = request.conversation_id or uuid4()
     try:
-        turn = runner.submit(service, request.question, str(conversation_id))
+        # The model is picked per message; the conversation's memory carries over
+        model = request.model or services.default()
+        service = services.get(model)
+    except UnknownModel as error:
+        raise HTTPException(422, str(error)) from error
+    try:
+        turn = runner.submit(service, request.question, str(conversation_id), model)
     except QueueFull as error:
         raise HTTPException(429, FULL) from error
     return conversation_id, turn
@@ -46,8 +52,8 @@ def as_json(conversation_id: UUID, event: Event | None) -> dict:
             return {"type": "step", **event.model_dump()}
         case Queued(questions):
             return {"type": "queued", "questions": questions}
-        case Started(question, elapsed):
-            return {"type": "started", "question": question, "elapsed": round(elapsed, 1)}
+        case Started(question, elapsed, model):
+            return {"type": "started", "question": question, "elapsed": round(elapsed, 1), "model": model}
         case Finished(question, result):
             body = response_for(conversation_id, result).model_dump(mode="json")
             return {"type": "finished", "question": question, **body}
@@ -81,12 +87,12 @@ async def follow_lines(runner: TurnRunner, conversation_id: UUID, first: dict | 
 @router.post("", response_model=ReviewResponse)
 async def create_review(
     request: ReviewRequest,
-    service: ReviewService = Depends(get_review_service),
+    services: ReviewServices = Depends(get_review_services),
     runner: TurnRunner = Depends(get_turn_runner),
 ) -> ReviewResponse:
     """Answer one question and return when done (used by the evaluation and tests).
     If the conversation is busy, it waits its turn."""
-    conversation_id, turn = submit(runner, service, request)
+    conversation_id, turn = submit(runner, services, request)
     outcome = await turn.outcome
     if isinstance(outcome, Finished):
         return response_for(conversation_id, outcome.result)
@@ -98,14 +104,14 @@ async def create_review(
 @router.post("/stream")
 async def stream_review(
     request: ReviewRequest,
-    service: ReviewService = Depends(get_review_service),
+    services: ReviewServices = Depends(get_review_services),
     runner: TurnRunner = Depends(get_turn_runner),
 ) -> StreamingResponse:
     """Send a message and follow the conversation: it runs now, or after the messages ahead
     of it. Lines: accepted, then queued / started / step / finished / stopped / failed, with
     tick heartbeats, and idle last. If the caller disconnects, every turn still runs and is saved."""
     # Submitted before the response begins, so a full queue still gets a plain 429
-    conversation_id, _ = submit(runner, service, request)
+    conversation_id, _ = submit(runner, services, request)
     accepted = {"type": "accepted", "conversation_id": str(conversation_id)}
     return StreamingResponse(follow_lines(runner, conversation_id, accepted), media_type="application/x-ndjson")
 

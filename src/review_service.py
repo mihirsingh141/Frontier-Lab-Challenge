@@ -89,10 +89,14 @@ def build_review_service(
     tools: list[BaseTool] | None = None,
     conversations: ConversationStore | None = None,
     tracer: BaseTracer | None = None,
+    choice: str | None = None,
 ) -> ReviewService:
+    """choice: "provider/model" from config.models; the default if None. The same model runs
+    the orchestrator and the analysts (a separate client each, so their settings can differ)."""
     config = load_app_config()
-    model = create_chat_model(config.orchestrator_provider, config.orchestrator_model, settings)
-    child = create_chat_model(config.child_agent_provider, config.child_agent_model, settings)
+    provider, model_name = (choice or config.models.default).split("/", 1)
+    model = create_chat_model(provider, model_name, settings)
+    child = create_chat_model(provider, model_name, settings)
     orchestrator = DeepAgentOrchestrator(
         model, child, config.summarize_at_tokens, config.keep_messages,
         tools=tools, use_skills=True,

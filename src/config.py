@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ConfigDict, PositiveFloat, PositiveInt, SecretStr
+from pydantic import BaseModel, ConfigDict, PositiveFloat, PositiveInt, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "config.yaml"
@@ -160,6 +160,25 @@ class TracingConfig(BaseModel):
     experiment: str = "contract-review"
 
 
+class ModelsConfig(BaseModel):
+    """The models a user can pick in the chat, grouped by provider. One model runs every
+    agent in a turn (orchestrator and analysts). A choice is written "provider/model"."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    default: str  # used when a request names no model
+    choices: dict[str, list[str]]  # provider -> models, in the order the picker shows them
+
+    @model_validator(mode="after")
+    def default_is_a_choice(self) -> "ModelsConfig":
+        if self.default not in self.all():
+            raise ValueError(f"models.default {self.default!r} is not one of models.choices")
+        return self
+
+    def all(self) -> list[str]:
+        return [f"{provider}/{model}" for provider, models in self.choices.items() for model in models]
+
+
 class AppConfig(BaseModel):
     """Everything in config/config.yaml."""
 
@@ -170,10 +189,7 @@ class AppConfig(BaseModel):
     # Where chat history is kept: the agent's memory (LangGraph checkpoints) and the
     # conversation list. "postgres" survives restarts; "memory" is lost when the API stops.
     checkpointer: str = "postgres"
-    orchestrator_provider: str
-    orchestrator_model: str
-    child_agent_provider: str
-    child_agent_model: str
+    models: ModelsConfig
     # Orchestrator history is summarized past this size, keeping the latest messages
     summarize_at_tokens: PositiveInt = 60_000
     keep_messages: PositiveInt = 10

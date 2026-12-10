@@ -28,4 +28,5 @@ def test_missing_key():
 
 def test_committed_config_is_valid():
     config = load_app_config()
-    assert {config.orchestrator_provider, config.child_agent_provider} <= set(registered_providers())
+    assert set(config.models.choices) <= set(registered_providers())
+    assert config.models.default in config.models.all()

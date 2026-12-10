@@ -5,7 +5,7 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.routers import conversations, health, ingestion, reviews
+from app.routers import conversations, health, ingestion, models, reviews
 from src.agents.mcp_tools import McpToolbox
 from src.config import load_app_config, settings
 from src.errors import ConfigError
@@ -34,6 +34,7 @@ app = FastAPI(title="Contract Review Assistant", lifespan=lifespan)
 app.include_router(health.router)
 app.include_router(reviews.router)
 app.include_router(conversations.router)
+app.include_router(models.router)
 app.include_router(ingestion.router)
 
 

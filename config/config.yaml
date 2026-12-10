@@ -5,13 +5,14 @@ database_backend: postgres
 # conversations the UI shows. postgres survives restarts; memory is lost when the API stops.
 checkpointer: postgres
 
-# Which model each agent uses. Providers: anthropic, openai.
-# API keys are NOT set here; they come from .env.
-orchestrator_provider: openai
-orchestrator_model: gpt-6-luna
-
-child_agent_provider: openai
-child_agent_model: gpt-6-luna
+# Models the user can pick in the chat, grouped by provider (the picker shows them in this
+# order). One model runs every agent in a turn. A provider appears only if its API key is set
+# in .env; keys are NOT set here. Providers: anthropic, openai.
+models:
+  default: openai/gpt-6-luna
+  choices:
+    openai: [gpt-6-luna, gpt-6.2-sol, gpt-6.2-astra]
+    anthropic: [claude-fable-5-2, claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5]
 
 # Chat memory: past this many tokens (estimated), older history is replaced by a summary
 summarize_at_tokens: 60000
