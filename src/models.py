@@ -1,5 +1,7 @@
 """Domain models shared by the agents and the API. src/ owns them so it never imports app/."""
 
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -45,3 +47,22 @@ class ReviewResult(BaseModel):
     answer: str
     findings: list[Finding]
     rejected: list[Rejection]
+
+
+class ConversationSummary(BaseModel):
+    """One entry in the conversation list."""
+
+    id: str
+    title: str  # the first question, shortened
+    updated_at: datetime
+    turns: int
+
+
+class ConversationTurn(BaseModel):
+    """One question and the checked answer, as the user saw it."""
+
+    question: str
+    answer: str
+    findings: list[Finding] = []
+    rejected_count: int = 0
+    created_at: datetime

@@ -3,17 +3,103 @@ from contextlib import asynccontextmanager
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
-from src.utils.checkpointer.base import BaseCheckpointerProvider, register_checkpointer
+from src.models import ConversationSummary, ConversationTurn, Finding
+from src.utils.checkpointer.base import BaseCheckpointerProvider, ChatStorage, register_checkpointer
+from src.utils.checkpointer.conversation_store import ConversationStore, make_title
 from src.utils.checkpointer.serializer import build_serializer
 from src.utils.repository.postgres_repository import postgres_conninfo
+
+# Its own schema: the read-only agent role is granted the `agent` schema only, so
+# execute_sql can never read people's conversations
+CONVERSATION_TABLES = """
+CREATE SCHEMA IF NOT EXISTS chat;
+CREATE TABLE IF NOT EXISTS chat.conversations (
+    id uuid PRIMARY KEY,
+    title text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS conversations_recent ON chat.conversations (updated_at DESC);
+CREATE TABLE IF NOT EXISTS chat.turns (
+    conversation_id uuid NOT NULL REFERENCES chat.conversations (id) ON DELETE CASCADE,
+    turn integer NOT NULL,
+    question text NOT NULL,
+    answer text NOT NULL,
+    findings jsonb NOT NULL DEFAULT '[]',
+    rejected_count integer NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (conversation_id, turn)
+);
+"""
+
+
+class PostgresConversationStore(ConversationStore):
+    def __init__(self, pool: AsyncConnectionPool) -> None:
+        self._pool = pool
+
+    async def setup(self) -> None:
+        # One statement at a time: the pool prepares statements, and a prepared
+        # statement cannot hold several commands
+        async with self._pool.connection() as db:
+            for statement in CONVERSATION_TABLES.split(";"):
+                if statement.strip():
+                    await db.execute(statement)
+
+    async def add_turn(
+        self, conversation_id: str, question: str, answer: str, findings: list[Finding], rejected_count: int
+    ) -> None:
+        async with self._pool.connection() as db, db.transaction():  # both rows or neither
+            await db.execute(
+                """INSERT INTO chat.conversations (id, title) VALUES (%s, %s)
+                   ON CONFLICT (id) DO UPDATE SET updated_at = now()""",
+                (conversation_id, make_title(question)),
+            )
+            await db.execute(
+                """INSERT INTO chat.turns (conversation_id, turn, question, answer, findings, rejected_count)
+                   SELECT %(id)s, coalesce(max(turn), 0) + 1, %(question)s, %(answer)s, %(findings)s, %(rejected)s
+                   FROM chat.turns WHERE conversation_id = %(id)s""",
+                {
+                    "id": conversation_id, "question": question, "answer": answer,
+                    "findings": Jsonb([f.model_dump(mode="json") for f in findings]),
+                    "rejected": rejected_count,
+                },
+            )
+
+    async def recent(self, limit: int) -> list[ConversationSummary]:
+        async with self._pool.connection() as db:
+            cursor = await db.execute(
+                """SELECT c.id::text AS id, c.title, c.updated_at, count(t.turn) AS turns
+                   FROM chat.conversations c
+                   LEFT JOIN chat.turns t ON t.conversation_id = c.id
+                   GROUP BY c.id
+                   ORDER BY c.updated_at DESC
+                   LIMIT %s""",
+                (limit,),
+            )
+            return [ConversationSummary(**row) for row in await cursor.fetchall()]
+
+    async def turns(self, conversation_id: str) -> list[ConversationTurn] | None:
+        async with self._pool.connection() as db:
+            found = await (await db.execute(
+                "SELECT 1 FROM chat.conversations WHERE id = %s", (conversation_id,)
+            )).fetchone()
+            if not found:
+                return None
+            cursor = await db.execute(
+                """SELECT question, answer, findings, rejected_count, created_at
+                   FROM chat.turns WHERE conversation_id = %s ORDER BY turn""",
+                (conversation_id,),
+            )
+            return [ConversationTurn(**row) for row in await cursor.fetchall()]
 
 
 @register_checkpointer("postgres")
 class PostgresCheckpointerProvider(BaseCheckpointerProvider):
     @asynccontextmanager
-    async def open(self) -> AsyncIterator[AsyncPostgresSaver]:
+    async def open(self) -> AsyncIterator[ChatStorage]:
         conninfo = postgres_conninfo(self.settings, self.config)
         pool = AsyncConnectionPool(
             conninfo,
@@ -30,6 +116,8 @@ class PostgresCheckpointerProvider(BaseCheckpointerProvider):
         try:
             saver = AsyncPostgresSaver(pool, serde=build_serializer())
             await saver.setup()  # creates or migrates its tables; safe to repeat
-            yield saver
+            conversations = PostgresConversationStore(pool)  # shares the pool
+            await conversations.setup()
+            yield ChatStorage(saver, conversations)
         finally:
             await pool.close()

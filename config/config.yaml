@@ -1,6 +1,10 @@
 # Which database implementation to use. Available: postgres.
 database_backend: postgres
 
+# Where chat history is kept: the agent's memory (LangGraph checkpoints) and the list of
+# conversations the UI shows. postgres survives restarts; memory is lost when the API stops.
+checkpointer: postgres
+
 # Which model each agent uses. Providers: anthropic, openai.
 # API keys are NOT set here; they come from .env.
 orchestrator_provider: openai

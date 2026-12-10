@@ -6,6 +6,7 @@ from src.config import load_app_config, settings
 from src.ingest.awards.service import IngestService
 from src.ingest.awards.wiring import build_ingest_service
 from src.review_service import ReviewService, build_review_service
+from src.utils.checkpointer.conversation_store import ConversationStore
 
 
 def get_review_service(request: Request) -> ReviewService:
@@ -13,8 +14,13 @@ def get_review_service(request: Request) -> ReviewService:
     # The checkpointer was opened at startup and lives as long as the app.
     state = request.app.state
     if not hasattr(state, "review_service"):
-        state.review_service = build_review_service(state.checkpointer, state.tools)
+        state.review_service = build_review_service(state.checkpointer, state.tools, state.conversations)
     return state.review_service
+
+
+def get_conversation_store(request: Request) -> ConversationStore:
+    # Opened at startup with the checkpointer, from the same backend
+    return request.app.state.conversations
 
 
 @lru_cache  # one HTTP client and rate limiter for the whole process

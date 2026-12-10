@@ -5,7 +5,7 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.routers import health, ingestion, reviews
+from app.routers import conversations, health, ingestion, reviews
 from src.agents.mcp_tools import McpToolbox
 from src.config import load_app_config, settings
 from src.errors import ConfigError
@@ -17,8 +17,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Database connections are opened once and closed on shutdown
     provider = create_checkpointer_provider(settings, load_app_config())
     # The MCP server subprocess starts with the app and stops with it
-    async with provider.open() as checkpointer, McpToolbox() as toolbox:
-        app.state.checkpointer = checkpointer
+    async with provider.open() as storage, McpToolbox() as toolbox:
+        app.state.checkpointer = storage.checkpointer
+        app.state.conversations = storage.conversations
         app.state.tools = toolbox.tools
         yield
 
@@ -26,6 +27,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Contract Review Assistant", lifespan=lifespan)
 app.include_router(health.router)
 app.include_router(reviews.router)
+app.include_router(conversations.router)
 app.include_router(ingestion.router)
 
 

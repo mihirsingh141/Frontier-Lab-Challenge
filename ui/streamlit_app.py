@@ -22,16 +22,63 @@ st.caption("VA construction contracts. Every claim cites a record; claims that f
 st.session_state.setdefault("history", [])  # dicts: role, text, sources, note
 st.session_state.setdefault("conversation_id", None)
 
-with st.sidebar:
-    if st.button("New conversation", use_container_width=True):
-        st.session_state.history = []
-        st.session_state.conversation_id = None
-    st.caption(f"Conversation: {st.session_state.conversation_id or 'not started'}")
-    st.divider()
-    st.caption("Try one:")
-    for example in EXAMPLES:
-        if st.button(example, use_container_width=True):
-            st.session_state.pending = example
+
+
+def past_conversations() -> list[dict] | None:
+    """Newest first; None if the API cannot be reached (the chat itself shows that error)."""
+    try:
+        response = httpx.get(f"{API_URL}/conversations", timeout=10)
+        response.raise_for_status()
+    except httpx.HTTPError:
+        return None
+    return response.json()["conversations"]
+
+
+def open_conversation(conversation_id: str) -> None:
+    """Show a saved conversation; the next question continues it, since the agent's
+    memory for this id is kept on the API side."""
+    try:
+        response = httpx.get(f"{API_URL}/conversations/{conversation_id}", timeout=10)
+        response.raise_for_status()
+    except httpx.HTTPError:
+        st.error("Could not load that conversation.")
+        return
+    history = []
+    for turn in response.json()["turns"]:
+        note = f"{turn['rejected_count']} claim(s) failed verification and were left out" if turn["rejected_count"] else ""
+        history += [
+            {"role": "user", "text": turn["question"]},
+            {"role": "assistant", "text": turn["answer"], "sources": sources_of(turn["findings"]), "note": note},
+        ]
+    st.session_state.history = history
+    st.session_state.conversation_id = conversation_id
+
+
+def sidebar() -> None:
+    with st.sidebar:
+        if st.button("New conversation", use_container_width=True):
+            st.session_state.history = []
+            st.session_state.conversation_id = None
+        st.caption(f"Conversation: {st.session_state.conversation_id or 'not started'}")
+        st.divider()
+        conversations = past_conversations()
+        if conversations:
+            st.caption("Past conversations")
+            for conversation in conversations:
+                current = conversation["id"] == st.session_state.conversation_id
+                # key: titles can repeat, ids cannot
+                if st.button(
+                    conversation["title"], key=f"conversation-{conversation['id']}",
+                    use_container_width=True, type="primary" if current else "secondary",
+                    help=f"{conversation['turns']} turn(s), last {conversation['updated_at'][:16].replace('T', ' ')} UTC",
+                ):
+                    open_conversation(conversation["id"])
+                    st.rerun()  # redraw so the chosen one is highlighted and its turns shown
+            st.divider()
+        st.caption("Try one:")
+        for example in EXAMPLES:
+            if st.button(example, use_container_width=True):
+                st.session_state.pending = example
 
 
 def show(message: dict) -> None:
@@ -81,6 +128,7 @@ def ask(question: str) -> dict | None:
     return {"role": "assistant", "text": body["answer"], "sources": sources_of(body["findings"]), "note": note}
 
 
+sidebar()
 for message in st.session_state.history:
     show(message)
 
@@ -91,5 +139,5 @@ if question:
     reply = ask(question)
     # A failed turn is not kept, matching what the agent remembers
     if reply is not None:
-        show(reply)
         st.session_state.history += [user, reply]
+        st.rerun()  # redraw, so a new conversation appears in the sidebar list

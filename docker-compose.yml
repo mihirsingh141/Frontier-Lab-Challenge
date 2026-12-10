@@ -8,7 +8,6 @@ services:
       API_HOST: 0.0.0.0
       API_PORT: 8000
       # Inside Compose the database is reached by its service name
-      CHECKPOINTER: postgres
       POSTGRES_HOST: postgres
       OPENSEARCH_HOST: opensearch
     depends_on:

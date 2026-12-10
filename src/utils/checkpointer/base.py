@@ -1,11 +1,22 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from src.config import AppConfig, Settings
 from src.errors import ConfigError
+from src.utils.checkpointer.conversation_store import ConversationStore
+
+
+@dataclass
+class ChatStorage:
+    """Both halves of chat history, from one backend: what the agent remembers
+    (checkpointer) and what the user saw (conversations)."""
+
+    checkpointer: BaseCheckpointSaver
+    conversations: ConversationStore
 
 _REGISTRY: dict[str, type["BaseCheckpointerProvider"]] = {}
 
@@ -16,8 +27,8 @@ class BaseCheckpointerProvider(ABC):
         self.config = config
 
     @abstractmethod
-    def open(self) -> AbstractAsyncContextManager[BaseCheckpointSaver]:
-        """Yield a ready checkpointer; release its connections on exit."""
+    def open(self) -> AbstractAsyncContextManager[ChatStorage]:
+        """Yield ready chat storage; release its connections on exit."""
 
 
 def register_checkpointer(name: str) -> Callable:
@@ -33,7 +44,7 @@ def register_checkpointer(name: str) -> Callable:
 def create_checkpointer_provider(
     settings: Settings, config: AppConfig
 ) -> BaseCheckpointerProvider:
-    name = settings.checkpointer
+    name = config.checkpointer
     if name not in _REGISTRY:
-        raise ConfigError(f"Unknown CHECKPOINTER '{name}'. Choose from: {', '.join(_REGISTRY)}.")
+        raise ConfigError(f"Unknown checkpointer '{name}' in config.yaml. Choose from: {', '.join(_REGISTRY)}.")
     return _REGISTRY[name](settings, config)

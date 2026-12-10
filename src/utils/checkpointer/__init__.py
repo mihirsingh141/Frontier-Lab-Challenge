@@ -1,10 +1,11 @@
-"""Where conversation state is saved, chosen by the CHECKPOINTER setting."""
+"""Where conversation state is saved, chosen by `checkpointer` in config.yaml."""
 
 from importlib import import_module
 from pkgutil import iter_modules
 
 from src.utils.checkpointer.base import (
     BaseCheckpointerProvider,
+    ChatStorage,
     create_checkpointer_provider,
     register_checkpointer,
 )
@@ -14,4 +15,4 @@ for module in iter_modules(__path__):
     if module.name.endswith("_checkpointer"):
         import_module(f"{__name__}.{module.name}")
 
-__all__ = ["BaseCheckpointerProvider", "create_checkpointer_provider", "register_checkpointer"]
+__all__ = ["BaseCheckpointerProvider", "ChatStorage", "create_checkpointer_provider", "register_checkpointer"]

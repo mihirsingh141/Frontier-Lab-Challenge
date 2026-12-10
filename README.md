@@ -6,7 +6,8 @@ It does not detect fraud or make decisions. See [PLAN.md](PLAN.md).
 **Status:** agent scaffold. There are no data tools yet, so reviews return "No supported findings."
 
 `POST /reviews` is one chat turn. Send back the returned `conversation_id` to continue.
-History is held in memory by default; set `CHECKPOINTER=postgres` to keep it across restarts.
+`GET /conversations` lists past conversations (newest first) and `GET /conversations/{id}` returns one's turns; the UI shows them in its sidebar, and clicking one continues it.
+Chat history is kept in Postgres (`checkpointer: postgres` in `config/config.yaml`), so it survives restarts; set `checkpointer: memory` for throwaway runs.
 
 ## Build the peer baseline
 
@@ -78,7 +79,7 @@ API and Postgres in Docker. Database settings are in `config/config.yaml`, repea
 docker compose up --build
 ```
 
-To run the API outside Docker against that database, set `CHECKPOINTER=postgres` in `.env` and start only the database:
+To run the API outside Docker against that database, start only the database:
 
 ```bash
 docker compose up -d postgres

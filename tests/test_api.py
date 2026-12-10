@@ -1,10 +1,15 @@
+import asyncio
+from uuid import uuid4
+
 import pytest
 from fastapi.testclient import TestClient
 
-from app.dependencies import get_review_service
+from app.dependencies import get_conversation_store, get_review_service
 from app.main import app
+from src.config import load_app_config
 from src.errors import ConfigError
-from src.models import ReviewResult
+from src.models import Citation, Finding, ReviewResult
+from src.utils.checkpointer.conversation_store import MemoryConversationStore
 
 client = TestClient(app)
 
@@ -57,7 +62,40 @@ def test_review_rejects_bad_conversation_id():
     assert client.post("/reviews", json=body).status_code == 422
 
 
-def test_startup_opens_the_checkpointer():
+def test_startup_opens_the_checkpointer(monkeypatch):
+    # Memory storage, so this test needs no database
+    memory = load_app_config().model_copy(update={"checkpointer": "memory"})
+    monkeypatch.setattr("app.main.load_app_config", lambda: memory)
     # The with-block runs the app's startup and shutdown
     with TestClient(app):
-        assert app.state.checkpointer is not None
+        assert app.state.checkpointer is not None and app.state.conversations is not None
+
+
+# ---- conversation list
+
+@pytest.fixture
+def store():
+    memory = MemoryConversationStore()
+    app.dependency_overrides[get_conversation_store] = lambda: memory
+    return memory
+
+
+def test_conversations_are_listed_newest_first_and_can_be_opened(store):
+    first, second = str(uuid4()), str(uuid4())
+    finding = Finding(claim="c", citations=[Citation(source="s", record_id="r1")])
+    asyncio.run(store.add_turn(first, "Review contract 36C26124C0093", "a1", [finding], 0))
+    asyncio.run(store.add_turn(second, "Another one", "b1", [], 2))
+    asyncio.run(store.add_turn(first, "And its amendments?", "a2", [], 0))
+
+    listed = client.get("/conversations").json()["conversations"]
+    assert [(c["id"], c["title"], c["turns"]) for c in listed] == [
+        (first, "Review contract 36C26124C0093", 2), (second, "Another one", 1)]
+    turns = client.get(f"/conversations/{first}").json()["turns"]
+    assert [t["question"] for t in turns] == ["Review contract 36C26124C0093", "And its amendments?"]
+    assert turns[0]["findings"][0]["citations"][0]["record_id"] == "r1"
+
+
+def test_unknown_or_malformed_conversation_ids(store):
+    assert client.get(f"/conversations/{uuid4()}").status_code == 404
+    assert client.get("/conversations/not-a-uuid").status_code == 422
+    assert client.get("/conversations?limit=0").status_code == 422

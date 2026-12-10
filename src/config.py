@@ -18,9 +18,6 @@ class Settings(BaseSettings):
     sam_api_key: SecretStr | None = None  # only the sam_api document source needs it
     api_host: str = "127.0.0.1"
     api_port: int = 8000
-
-    # Where chat history is kept: "memory" or "postgres"
-    checkpointer: str = "memory"
     # Overrides postgres.host from config.yaml (Compose reaches it by service name)
     postgres_host: str | None = None
     # Same idea for the rules search service
@@ -158,6 +155,9 @@ class AppConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     database_backend: str = "postgres"
+    # Where chat history is kept: the agent's memory (LangGraph checkpoints) and the
+    # conversation list. "postgres" survives restarts; "memory" is lost when the API stops.
+    checkpointer: str = "postgres"
     orchestrator_provider: str
     orchestrator_model: str
     child_agent_provider: str
