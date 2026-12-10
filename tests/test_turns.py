@@ -131,7 +131,7 @@ def test_progress_shows_handoffs_tools_and_the_verifier():
 
 
 def test_tool_descriptions_stay_short_and_name_the_thing_asked_for():
-    assert describe_tool("read_file", {"file_path": "/spending/cost-growth-review/SKILL.md"}) == "read skill cost-growth-review"
+    assert describe_tool("read_file", {"file_path": "/spending/award-database/SKILL.md"}) == "read skill award-database"
     assert describe_tool("read_document_pages", {"file_name": "SOW.pdf", "first_page": 1, "last_page": 5}) == "read SOW.pdf p1–5"
     assert describe_tool("search_documents", {"query": "scope of work"}) == 'search_documents "scope of work"'
     assert describe_tool("execute_sql", {"query": "SELECT 1"}) == "query the baseline database"

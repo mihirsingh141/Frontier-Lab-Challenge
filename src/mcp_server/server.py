@@ -71,7 +71,7 @@ def build_server(
         (about 1,300 awards from USAspending, a snapshot: see agent.baseline_runs). The first
         place to look up, rank or compare awards; it is much faster than get_award.
         Views: agent.awards, agent.transactions, agent.award_growth, agent.baseline_runs.
-        The spending skill lists every column; if unsure, query information_schema.columns
+        The award-database skill lists every column; if unsure, query information_schema.columns
         WHERE table_schema = 'agent'. Results are capped at 50 rows; use
         aggregates (percentile_cont, count, avg) rather than listing rows. Growth should be
         compared within a similar size band. Cite the returned record_id for any claim."""

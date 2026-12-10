@@ -14,7 +14,7 @@ analysts:
   forbidden: [document-analyst]          # nothing in the question needs documents
 
 # Each fact must appear in at least one verified finding.
-# Ground truth: agent.awards for 36C24223C0053, and the competition-review peer query
+# Ground truth: agent.awards for 36C24223C0053, and the award-database skill's competition peer query
 # (same extent_competed, original obligation within 0.5x-2x).
 facts:
   - name: offers received
