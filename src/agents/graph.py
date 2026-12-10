@@ -23,6 +23,7 @@ class ReviewState(TypedDict):
     # Kept across turns
     evidence: dict[str, str]  # so follow-ups can cite records fetched earlier
     unreported: list[Rejection]  # final rejections the agent has not been told about yet
+    stopped: str  # a question the user stopped before its answer; told to the agent next turn
     # Reset every turn
     question: str
     reply: str  # the agent's latest chat text, not yet checked
@@ -34,8 +35,15 @@ class ReviewState(TypedDict):
     sources: list[Source]  # what the answer's [n] markers point to
 
 
+def stopped_note(question: str) -> str:
+    return (
+        "[Note from the app, not the user] The user stopped your answer to "
+        f"{question!r} before it finished; nothing from it was shown to them."
+    )
+
+
 def new_turn(question: str) -> dict:
-    # evidence and unreported are left out on purpose: the checkpointer keeps them
+    # evidence, unreported and stopped are left out on purpose: the checkpointer keeps them
     return {
         "question": question, "reply": "", "findings": [], "verified": [],
         "rejected": [], "attempts": 0, "answer": "", "sources": [],
@@ -61,7 +69,10 @@ def build_review_graph(
 ) -> CompiledStateGraph:
     async def orchestrate(state: ReviewState) -> dict:
         if state["attempts"] == 0:
-            result = await orchestrator.investigate(state["question"], state.get("unreported", []))
+            question = state["question"]
+            if state.get("stopped"):  # so "never mind, instead..." makes sense to the agent
+                question = f"{stopped_note(state['stopped'])}\n\n{question}"
+            result = await orchestrator.investigate(question, state.get("unreported", []))
         else:
             # Retry: the question is already in the agent's history
             result = await orchestrator.investigate(None, state["rejected"])
@@ -72,6 +83,7 @@ def build_review_graph(
             "findings": result.findings,
             "evidence": {**state.get("evidence", {}), **result.evidence},
             "attempts": state["attempts"] + 1,
+            "stopped": "",  # told now
         }
 
     def verify(state: ReviewState) -> dict:

@@ -108,13 +108,20 @@ def test_unknown_or_malformed_conversation_ids(store):
     assert client.get("/conversations?limit=0").status_code == 422
 
 
-def test_stream_sends_steps_then_the_result():
+def stream_lines(response) -> list[dict]:
+    return [json.loads(line) for line in response.iter_lines() if line and '"tick"' not in line]
+
+
+def test_stream_accepts_then_follows_the_turn_to_idle():
     with client.stream("POST", "/reviews/stream", json={"question": "hello"}) as response:
         assert response.status_code == 200
-        lines = [json.loads(line) for line in response.iter_lines() if line]
-    assert [line["type"] for line in lines] == ["step", "result"]
-    assert lines[0]["agent"] == "Orchestrator"
-    assert lines[1]["answer"] == "answer to hello" and lines[1]["conversation_id"]
+        lines = stream_lines(response)
+    types = [line["type"] for line in lines]
+    assert types[0] == "accepted" and types[-1] == "idle"
+    assert ["started", "step", "finished"] == [t for t in types if t in ("started", "step", "finished")]
+    finished = next(line for line in lines if line["type"] == "finished")
+    assert finished["answer"] == "answer to hello"
+    assert finished["conversation_id"] == lines[0]["conversation_id"]
 
 
 def test_stream_reports_a_failed_turn_without_details():
@@ -124,6 +131,13 @@ def test_stream_reports_a_failed_turn_without_details():
 
     app.dependency_overrides[get_review_service] = Broken
     with client.stream("POST", "/reviews/stream", json={"question": "hello"}) as response:
-        lines = [json.loads(line) for line in response.iter_lines() if line]
-    assert lines == [{"type": "error", "detail": "The review failed. See the API log."}]
+        failed = [line for line in stream_lines(response) if line["type"] == "failed"]
+    assert failed == [{"type": "failed", "question": "hello", "detail": "The review failed. See the API log."}]
     assert client.post("/reviews", json={"question": "hello"}).status_code == 502
+
+
+def test_following_or_stopping_an_idle_conversation():
+    conversation_id = uuid4()
+    with client.stream("GET", f"/reviews/{conversation_id}/stream") as response:
+        assert stream_lines(response) == [{"type": "idle"}]
+    assert client.post(f"/reviews/{conversation_id}/cancel").json() == {"stopped": False}

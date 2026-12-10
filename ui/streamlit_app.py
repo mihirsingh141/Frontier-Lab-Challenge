@@ -127,21 +127,25 @@ def show_source(source: dict) -> None:
 
 def show(message: dict) -> None:
     with st.chat_message(message["role"]):
-        if message["role"] == "user":
-            st.text(message["text"])
-        else:
-            st.markdown(safe_markdown(message["text"]))
-        if message.get("steps"):
-            # Kept for this browser session only; the full trace is in MLflow
-            with st.expander(f"How this was answered ({len(message['steps'])} steps)"):
-                for step in message["steps"]:
-                    st.markdown(step_line(step))
-        if message.get("sources"):
-            with st.expander(f"Sources ({len(message['sources'])})"):
-                for source in message["sources"]:
-                    show_source(source)
-        if message.get("note"):
-            st.caption(message["note"])
+        show_body(message)
+
+
+def show_body(message: dict) -> None:
+    if message["role"] == "user":
+        st.text(message["text"])
+    else:
+        st.markdown(safe_markdown(message["text"]))
+    if message.get("steps"):
+        # Kept for this browser session only; the full trace is in MLflow
+        with st.expander(f"How this was answered ({len(message['steps'])} steps)"):
+            for step in message["steps"]:
+                st.markdown(step_line(step))
+    if message.get("sources"):
+        with st.expander(f"Sources ({len(message['sources'])})"):
+            for source in message["sources"]:
+                show_source(source)
+    if message.get("note"):
+        st.caption(message["note"])
 
 
 def sources_of(body: dict) -> list[dict]:
@@ -164,57 +168,125 @@ def step_line(step: dict) -> str:
     return f"`{step['at']:5.1f}s` **{plain(step['agent'])}** {plain(step['text'])}"
 
 
-def stream_review(payload: dict, status, steps: list[dict]) -> dict:
-    """Show each step as it arrives; return the final result."""
-    # Steps can be far apart (a long model call), so only the wait between lines is capped
-    timeout = httpx.Timeout(10, read=300)
-    with httpx.stream("POST", f"{API_URL}/reviews/stream", json=payload, timeout=timeout) as response:
-        if response.is_error:
-            response.read()
-            # 409, 502 and 503 carry a message written for the user
-            known = response.status_code in (409, 502, 503)
-            raise ReviewFailed(f"HTTP {response.status_code}: " + (response.json()["detail"] if known else "Request rejected."))
-        for line in response.iter_lines():
-            if not line:
-                continue
-            event = json.loads(line)
-            if event["type"] == "step":
-                steps.append(event)
-                # Label left alone while running: changing it collapses the box in the browser
-                status.markdown(step_line(event))
-            elif event["type"] == "result":
-                return event
-            else:
-                raise ReviewFailed(event["detail"])
-    raise ReviewFailed("The API stopped before the answer was ready. See the API log.")
+def stop_current() -> None:
+    """Stop button callback. Runs at the start of the next redraw, before the page reconnects."""
+    try:
+        httpx.post(f"{API_URL}/reviews/{st.session_state.conversation_id}/cancel", timeout=10)
+    except httpx.HTTPError:
+        st.toast("Could not reach the API to stop the answer.")
 
 
-def ask(question: str) -> dict | None:
-    """Return the assistant message, or None after showing an error."""
-    payload = {"question": question, "conversation_id": st.session_state.conversation_id}
-    started, steps = time.time(), []
-    with st.chat_message("assistant"):
-        # The hand-offs and tool calls, live, so a long answer shows where it has got to
-        status = st.status("Working…", expanded=True)
-        try:
-            body = stream_review(payload, status, steps)
-        except ReviewFailed as error:
-            status.update(label="Stopped", state="error", expanded=False)
-            st.error(str(error))
-            return None
-        except httpx.HTTPError:
-            status.update(label="Stopped", state="error", expanded=False)
-            st.error(f"Could not reach the API at {API_URL}. Is it running? (make api)")
-            return None
-        status.update(label=f"Done in {time.time() - started:.0f}s", state="complete", expanded=False)
-    st.session_state.conversation_id = body["conversation_id"]
-    note = f"{time.time() - started:.0f}s"
-    if body["rejected_count"]:
-        note += f" · {body['rejected_count']} claim(s) failed verification and were left out"
-    return {
-        "role": "assistant", "text": body["answer"], "sources": sources_of(body),
-        "note": note, "steps": steps,
-    }
+def open_stream(question: str | None):
+    """Send a message and follow the conversation, or just follow it (question None)."""
+    # Steps can be far apart, but the API sends a heartbeat every second
+    timeout = httpx.Timeout(10, read=60)
+    if question is not None:
+        payload = {"question": question, "conversation_id": st.session_state.conversation_id}
+        return httpx.stream("POST", f"{API_URL}/reviews/stream", json=payload, timeout=timeout)
+    return httpx.stream("GET", f"{API_URL}/reviews/{st.session_state.conversation_id}/stream", timeout=timeout)
+
+
+class LiveView:
+    """Draws a conversation's running and waiting messages as events arrive. Every Streamlit
+    redraw (a click, a new message) stops this script; the next run reconnects and the API
+    replays the running turn's steps, so nothing is lost on screen."""
+
+    def __init__(self) -> None:
+        self.turns = st.container()  # running turns, in order
+        self.waiting = st.empty()  # messages queued behind them
+        self.stop = st.empty()
+        self.changed = False  # a turn ended, so the history must be redrawn
+        self.stop_shown = False
+        self.status = self.clock = None
+        self.steps: list[dict] = []
+        self.question, self.started = "", time.time()
+
+    def handle(self, event: dict) -> bool:
+        """Draw one event; False when the conversation has gone idle."""
+        kind = event["type"]
+        if kind == "accepted":
+            st.session_state.conversation_id = event["conversation_id"]
+        elif kind == "queued":
+            lines = [f"Queued: {plain(q)}" for q in event["questions"]]
+            self.waiting.caption("  \n".join(lines) if lines else "")
+        elif kind == "started":
+            self.begin(event["question"], event.get("elapsed", 0.0))
+        elif kind == "step" and self.status is not None:
+            self.steps.append(event)
+            # Label left alone while running: changing it collapses the box in the browser
+            self.status.markdown(step_line(event))
+        elif kind == "tick" and self.clock is not None:
+            # Also gives Streamlit a moment to notice a click (Stop, a new message)
+            self.clock.caption(f"{time.time() - self.started:.0f}s")
+        elif kind in ("finished", "stopped", "failed"):
+            self.end(event)
+        elif kind == "idle":
+            self.stop.empty()
+            return False
+        return True
+
+    def begin(self, question: str, elapsed: float) -> None:
+        # elapsed: how long it has already run, when reconnecting to a running turn
+        self.question, self.steps, self.started = question, [], time.time() - elapsed
+        with self.turns:
+            show({"role": "user", "text": question})
+            with st.chat_message("assistant"):
+                self.status = st.status("Working…", expanded=True)
+                self.clock = st.empty()
+                self.body = st.container()
+        if not self.stop_shown:  # once per redraw: a widget key can be used only once
+            self.stop.button("Stop", on_click=stop_current, key="stop")
+            self.stop_shown = True
+
+    def end(self, event: dict) -> None:
+        seconds = f"{time.time() - self.started:.0f}s"
+        if self.status is None:  # ended before we saw it start (rare: reconnect at the edge)
+            self.changed = True
+            return
+        self.clock.empty()
+        user = {"role": "user", "text": event["question"]}
+        if event["type"] == "finished":
+            self.status.update(label=f"Done in {seconds}", state="complete", expanded=False)
+            note = seconds
+            if event["rejected_count"]:
+                note += f" · {event['rejected_count']} claim(s) failed verification and were left out"
+            reply = {"role": "assistant", "text": event["answer"], "sources": sources_of(event),
+                     "note": note, "steps": self.steps}
+        elif event["type"] == "stopped":
+            self.status.update(label="Stopped", state="error", expanded=False)
+            reply = {"role": "assistant", "text": "Stopped before the answer was finished.", "steps": self.steps}
+        else:
+            # A failed turn is not kept, matching what the agent remembers
+            self.status.update(label="Failed", state="error", expanded=False)
+            self.body.error(event["detail"])
+            self.status = None
+            return
+        with self.body:
+            show_body(reply)
+        st.session_state.history += [user, reply]
+        self.status, self.changed = None, True
+
+
+def follow(question: str | None = None) -> None:
+    """Send (if given) and show the conversation live until nothing is running in it."""
+    view = LiveView()
+    try:
+        with open_stream(question) as response:
+            if response.is_error:
+                response.read()
+                # 429, 502 and 503 carry a message written for the user
+                known = response.status_code in (429, 502, 503)
+                raise ReviewFailed(f"HTTP {response.status_code}: " + (response.json()["detail"] if known else "Request rejected."))
+            for line in response.iter_lines():
+                if line and not view.handle(json.loads(line)):
+                    break
+    except ReviewFailed as error:
+        st.error(str(error))
+    except httpx.HTTPError:
+        st.error(f"Could not reach the API at {API_URL}. Is it running? (make api)")
+    if view.changed:
+        st.rerun()  # redraw from the history, so finished turns and the sidebar list are current
+
 
 sidebar()
 for message in st.session_state.history:
@@ -222,10 +294,6 @@ for message in st.session_state.history:
 
 question = st.chat_input("Ask about a contract", max_chars=1000) or st.session_state.pop("pending", None)
 if question:
-    user = {"role": "user", "text": question}
-    show(user)
-    reply = ask(question)
-    # A failed turn is not kept, matching what the agent remembers
-    if reply is not None:
-        st.session_state.history += [user, reply]
-        st.rerun()  # redraw, so a new conversation appears in the sidebar list
+    follow(question)  # runs now, or waits behind a message that is still running
+elif st.session_state.conversation_id:
+    follow()  # reconnect: shows anything still running or waiting in this conversation

@@ -121,3 +121,32 @@ def test_a_claim_without_citations_is_rejected_not_an_error():
     finding_without_source = Finding(claim="no documents were found")
     verified, rejected = CitationVerifier().verify([finding_without_source], {})
     assert verified == [] and rejected[0].reason == "no citation"
+
+
+def test_a_stopped_turn_is_saved_and_the_agent_is_told_next_turn():
+    from src.utils.checkpointer.conversation_store import MemoryConversationStore
+
+    class Slow(FakeOrchestrator):
+        async def investigate(self, question, rejected):
+            self.calls.append(question)
+            if question == "slow":
+                await asyncio.sleep(10)
+            return InvestigationResult(findings=[], evidence={})
+
+    async def scenario():
+        orchestrator, store = Slow(), MemoryConversationStore()
+        graph = build_review_graph(orchestrator, CitationVerifier(), build_memory_saver())
+        service = ReviewService(graph, store)
+        await service.review("first", "c1")
+        run = asyncio.create_task(service.review("slow", "c1"))
+        await asyncio.sleep(0.1)
+        run.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await run
+        await service.review("instead, this", "c1")
+        return orchestrator.calls, await store.turns("c1")
+
+    calls, turns = asyncio.run(scenario())
+    assert "stopped your answer to 'slow'" in calls[2] and calls[2].endswith("instead, this")
+    assert [t.answer for t in turns][1] == "Stopped before the answer was finished."
+    assert len(turns) == 3

@@ -18,3 +18,7 @@ class ReviewResponse(BaseModel):
     findings: list[Finding] = []
     sources: list[Source] = []  # what the answer's [n] markers point to
     rejected_count: int = 0
+
+
+class CancelResponse(BaseModel):
+    stopped: bool  # false if nothing was running or waiting

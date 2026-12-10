@@ -1,5 +1,6 @@
 """The single entry point the API calls. Also where the real objects are wired together."""
 
+import asyncio
 import logging
 from collections.abc import Callable
 
@@ -19,6 +20,7 @@ from src.utils.tracing import BaseTracer
 from src.utils.tracing.none_tracer import NoTracer
 
 logger = logging.getLogger(__name__)
+STOPPED = "Stopped before the answer was finished."
 
 
 class ReviewService:
@@ -40,20 +42,39 @@ class ReviewService:
         # thread_id tells the checkpointer which conversation's state to load and save
         config = {"configurable": {"thread_id": conversation_id}}
         tracker, state = ProgressTracker(), None
-        with self._tracer.conversation(conversation_id):  # the trace is filed under this conversation
-            # Same run as ainvoke, but every step (including inside the sub-agents) is also
-            # reported as an event, which is how the UI shows progress
-            async for event in self._graph.astream_events(new_turn(question), config, version="v2"):
-                if not event.get("parent_ids") and event["event"] == "on_chain_end":
-                    state = event["data"]["output"]  # the outermost run ending: the final state
-                elif on_step is not None and (step := tracker.step(event)):
-                    on_step(step)
+        try:
+            with self._tracer.conversation(conversation_id):  # the trace is filed under this conversation
+                # Same run as ainvoke, but every step (including inside the sub-agents) is also
+                # reported as an event, which is how the UI shows progress
+                async for event in self._graph.astream_events(new_turn(question), config, version="v2"):
+                    if not event.get("parent_ids") and event["event"] == "on_chain_end":
+                        state = event["data"]["output"]  # the outermost run ending: the final state
+                    elif on_step is not None and (step := tracker.step(event)):
+                        on_step(step)
+        except asyncio.CancelledError:
+            # The user pressed Stop. The agent's own steps up to here are already in the
+            # checkpointer; close the turn and record it, then let the cancellation finish.
+            await self._record_stopped(question, conversation_id, config)
+            raise
         if state is None:
             raise RuntimeError("The review graph ended without a final state")
         result = ReviewResult(
             answer=state["answer"], findings=state["verified"], rejected=state["rejected"],
             sources=state["sources"],
         )
+        await self._save_turn(conversation_id, question, result)
+        return result
+
+    async def _record_stopped(self, question: str, conversation_id: str, config: dict) -> None:
+        try:
+            # Ends the half-finished turn (as if the report step ran) and remembers the
+            # question, so the agent is told about it at the start of the next turn
+            await self._graph.aupdate_state(config, {"stopped": question}, as_node="report")
+        except Exception:
+            logger.exception("Could not record the stopped turn in the checkpointer")
+        await self._save_turn(conversation_id, question, ReviewResult(answer=STOPPED, findings=[], rejected=[]))
+
+    async def _save_turn(self, conversation_id: str, question: str, result: ReviewResult) -> None:
         if self._conversations is not None:
             try:
                 await self._conversations.add_turn(conversation_id, question, result)
@@ -61,7 +82,6 @@ class ReviewService:
                 # The agent already remembers this turn; losing it from the list is not worth
                 # failing an answer that took minutes
                 logger.exception("Could not save the turn to the conversation list")
-        return result
 
 
 def build_review_service(

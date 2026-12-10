@@ -1,13 +1,21 @@
-"""Runs each chat turn as its own asyncio task, apart from the HTTP request that started it.
+"""Runs each conversation's turns one at a time, in the order they were sent, apart from
+the HTTP requests that sent them.
 
-If the caller goes away (tab closed, page reloaded, another conversation clicked), only the
-reading of progress stops: the turn still finishes, is verified and is saved. A streaming
-response that ran the agent itself would be cancelled with the connection instead.
+- A message sent while a turn is running waits in that conversation's queue.
+- Anyone can follow a conversation at any time: they get the running turn's steps so far,
+  then live events. The UI reconnects this way after every Streamlit rerun or page reload.
+- Stop cancels the running turn and clears the queue.
+
+All of this is in memory, so it suits one API process: a restart loses queued messages
+(finished and stopped turns are already saved). With several workers it would move to a
+shared store such as Redis or a Postgres table.
 """
 
 import asyncio
 import logging
-from dataclasses import dataclass
+import time
+from collections import deque
+from dataclasses import dataclass, field
 
 from src.agents.progress import ProgressStep
 from src.models import ReviewResult
@@ -15,47 +23,158 @@ from src.review_service import ReviewService
 
 logger = logging.getLogger(__name__)
 
+MAX_QUEUED = 3  # waiting messages per conversation, not counting the running one
 
-class ConversationBusy(Exception):
-    """A turn is already running in this conversation."""
+
+class QueueFull(Exception):
+    """Too many messages are already waiting in this conversation."""
+
+
+# What followers receive, in order
+@dataclass
+class Queued:
+    questions: list[str]  # waiting, oldest first
 
 
 @dataclass
-class TurnFailed:
-    """Put on the queue instead of a result; the details are in the log."""
+class Started:
+    question: str
+    elapsed: float = 0.0  # seconds it has been running, for a follower joining late
 
 
-# What a turn's queue carries: steps as they happen, then one result or failure
-TurnEvent = ProgressStep | ReviewResult | TurnFailed
+@dataclass
+class Finished:
+    question: str
+    result: ReviewResult
+
+
+@dataclass
+class Stopped:
+    question: str
+
+
+@dataclass
+class Failed:
+    question: str  # the details are in the log, not sent to callers
+
+
+@dataclass
+class Idle:
+    """Nothing running or waiting: a follower can stop listening."""
+
+
+Outcome = Finished | Stopped | Failed
+Event = Queued | Started | ProgressStep | Outcome | Idle
+
+
+@dataclass
+class Turn:
+    question: str
+    service: ReviewService
+    outcome: asyncio.Future  # resolves to Finished, Stopped or Failed
+    steps: list[ProgressStep] = field(default_factory=list)  # replayed to late followers
+    started_at: float = 0.0  # time.monotonic() when it began running
+
+
+@dataclass
+class Line:
+    """One conversation's queue and the people following it."""
+
+    waiting: deque[Turn] = field(default_factory=deque)
+    current: Turn | None = None
+    task: asyncio.Task | None = None  # the running turn
+    worker: asyncio.Task | None = None  # works through the queue; holding it keeps it alive
+    followers: set[asyncio.Queue] = field(default_factory=set)
 
 
 class TurnRunner:
     def __init__(self) -> None:
-        # One running turn per conversation. Holding the task also keeps asyncio from
-        # garbage-collecting it while it runs.
-        self._running: dict[str, asyncio.Task] = {}
+        self._lines: dict[str, Line] = {}
 
-    def start(self, service: ReviewService, question: str, conversation_id: str) -> asyncio.Queue:
-        # Two turns at once in one conversation would share, and interleave, its memory
-        if conversation_id in self._running:
-            raise ConversationBusy(conversation_id)
-        events: asyncio.Queue[TurnEvent] = asyncio.Queue()
-        task = asyncio.create_task(self._run(service, question, conversation_id, events))
-        self._running[conversation_id] = task
-        task.add_done_callback(lambda _: self._running.pop(conversation_id, None))
+    def submit(self, service: ReviewService, question: str, conversation_id: str) -> Turn:
+        line = self._lines.get(conversation_id)
+        if line is None:
+            line = self._lines[conversation_id] = Line()
+            line.worker = asyncio.create_task(self._work(conversation_id, line))
+        elif len(line.waiting) >= MAX_QUEUED:
+            raise QueueFull(conversation_id)
+        turn = Turn(question, service, asyncio.get_running_loop().create_future())
+        line.waiting.append(turn)
+        if line.current is not None:  # it has to wait: tell whoever is watching
+            self._publish(line, Queued(self._waiting(line)))
+        return turn
+
+    def follow(self, conversation_id: str) -> asyncio.Queue:
+        """Events for this conversation from now on, starting with what is already running."""
+        events: asyncio.Queue[Event] = asyncio.Queue()
+        line = self._lines.get(conversation_id)
+        if line is None:
+            events.put_nowait(Idle())
+            return events
+        events.put_nowait(Queued(self._waiting(line)))
+        if line.current is not None:
+            turn = line.current
+            events.put_nowait(Started(turn.question, time.monotonic() - turn.started_at))
+            for step in line.current.steps:
+                events.put_nowait(step)
+        line.followers.add(events)
         return events
 
-    def is_running(self, conversation_id: str) -> bool:
-        return conversation_id in self._running
+    def unfollow(self, conversation_id: str, events: asyncio.Queue) -> None:
+        if line := self._lines.get(conversation_id):
+            line.followers.discard(events)
+
+    def cancel(self, conversation_id: str) -> bool:
+        """Stop the running turn and drop the waiting ones. False if nothing was running."""
+        line = self._lines.get(conversation_id)
+        if line is None:
+            return False
+        while line.waiting:  # never started, so there is nothing to save for them
+            turn = line.waiting.popleft()
+            turn.outcome.set_result(Stopped(turn.question))
+        self._publish(line, Queued([]))
+        if line.task is not None and not line.task.done():
+            line.task.cancel()
+        return True
+
+    def is_busy(self, conversation_id: str) -> bool:
+        return conversation_id in self._lines
+
+    async def _work(self, conversation_id: str, line: Line) -> None:
+        while line.waiting:
+            turn = line.current = line.waiting.popleft()
+            turn.started_at = time.monotonic()
+            self._publish(line, Queued(self._waiting(line)))
+            self._publish(line, Started(turn.question))
+
+            def on_step(step: ProgressStep, turn: Turn = turn) -> None:
+                turn.steps.append(step)
+                self._publish(line, step)
+
+            line.task = asyncio.create_task(turn.service.review(turn.question, conversation_id, on_step))
+            # wait(), not await: a cancelled turn must not cancel this worker too
+            await asyncio.wait([line.task])
+            outcome = self._outcome(turn.question, line.task)
+            line.current = line.task = None
+            turn.outcome.set_result(outcome)
+            self._publish(line, outcome)
+        del self._lines[conversation_id]
+        self._publish(line, Idle())
 
     @staticmethod
-    async def _run(
-        service: ReviewService, question: str, conversation_id: str, events: asyncio.Queue
-    ) -> None:
-        try:
-            result = await service.review(question, conversation_id, on_step=events.put_nowait)
-        except Exception:
-            logger.exception("Review failed")
-            events.put_nowait(TurnFailed())
-            return
-        events.put_nowait(result)
+    def _outcome(question: str, task: asyncio.Task) -> Outcome:
+        if task.cancelled():
+            return Stopped(question)
+        if error := task.exception():
+            logger.error("Review failed", exc_info=error)
+            return Failed(question)
+        return Finished(question, task.result())
+
+    @staticmethod
+    def _waiting(line: Line) -> list[str]:
+        return [turn.question for turn in line.waiting]
+
+    @staticmethod
+    def _publish(line: Line, event: Event) -> None:
+        for follower in line.followers:
+            follower.put_nowait(event)
