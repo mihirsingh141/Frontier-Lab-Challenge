@@ -64,6 +64,12 @@ CREATE TABLE IF NOT EXISTS analytics.awards (
     pricing_type         text,
     PRIMARY KEY (run_id, award_id)
 );
+-- Added later, so existing databases get them too. The agent answers from these first and
+-- calls the live get_award tool only for awards or fields the baseline does not have.
+ALTER TABLE analytics.awards ADD COLUMN IF NOT EXISTS description text;
+ALTER TABLE analytics.awards ADD COLUMN IF NOT EXISTS solicitation_number text;
+ALTER TABLE analytics.awards ADD COLUMN IF NOT EXISTS period_start date;
+ALTER TABLE analytics.awards ADD COLUMN IF NOT EXISTS period_end date;
 
 CREATE TABLE IF NOT EXISTS analytics.transactions (
     run_id              bigint NOT NULL REFERENCES meta.ingest_runs,
@@ -139,7 +145,7 @@ SELECT c.dataset, c.run_id, c.finished_at AS built_at,
        r.scope
 FROM meta.current_runs c JOIN meta.ingest_runs r USING (run_id);
 
-COMMENT ON VIEW agent.awards IS 'One row per award in the current baseline. Amounts in USD.';
+COMMENT ON VIEW agent.awards IS 'One row per award in the current baseline. Amounts in USD. solicitation_number links an award to its bid documents.';
 COMMENT ON VIEW agent.transactions IS 'Every change to an award; modification_number 0 is the original award.';
 COMMENT ON VIEW agent.award_growth IS 'Obligation growth within 24 months of award, for awards with a full 24 months of history.';
 COMMENT ON VIEW agent.baseline_runs IS 'When each dataset was last built, and what scope it covers.';

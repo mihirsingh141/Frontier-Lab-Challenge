@@ -3,6 +3,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.tools import BaseTool
 
 from src.agents import prompts
+from src.models import AnalystReport
 
 
 # Least privilege: each analyst gets only these tools and its own skill folder
@@ -44,6 +45,9 @@ def build_subagents(
             model=model,
             # Explicit: an omitted list would inherit the orchestrator's tools
             tools=[t for t in tools or [] if t.name in TOOLS_BY_AGENT.get(name, set())],
+            # Short structured facts instead of a free-text report; Deep Agents passes the
+            # JSON back to the orchestrator as the task tool's result
+            response_format=AnalystReport,
         )
         if use_skills and name in SKILLS_BY_AGENT:
             agent["skills"] = [SKILLS_BY_AGENT[name]]  # path inside the skills backend

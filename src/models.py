@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 class Citation(BaseModel):
     source: str = Field(description="Where it came from, e.g. usaspending")
     record_id: str = Field(description="ID of the exact record or passage a tool returned")
-    url: str = ""
+    # No url: links are built by code from the records (see Source), never taken from the model
 
 
 class Finding(BaseModel):
@@ -34,6 +34,23 @@ class InvestigationOutput(BaseModel):
         ),
     )
     findings: list[Finding]
+
+
+class AnalystReport(BaseModel):
+    """What each analyst returns to the orchestrator: short facts, not a written report.
+    Output tokens are the slow part of a model call, so this keeps the analysts fast."""
+
+    facts: list[Finding] = Field(
+        default=[],
+        description=(
+            "One plain sentence per fact, no Markdown, most important first, each citing the "
+            "record_id(s) of the tool results it came from. Copy figures exactly as returned."
+        ),
+    )
+    gaps: list[str] = Field(
+        default=[],
+        description="What you could not find or answer, and why, in a short sentence each.",
+    )
 
 
 class InvestigationResult(BaseModel):

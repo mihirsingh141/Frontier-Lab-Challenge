@@ -103,3 +103,15 @@ def test_reply_with_unsupported_figures_is_dropped_but_claims_stay():
     assert verifier.verify_reply("Obligation was 99", [claim], {"r1": record}) == ""
     assert verifier.verify_reply("Hi, 3 questions?", [], {}) == ""  # no evidence, no figures
     assert verifier.verify_reply("Hi! How can I help?", [], {}) == "Hi! How can I help?"
+
+
+def test_a_retry_keeps_the_first_reply():
+    class Replies(FakeOrchestrator):
+        async def investigate(self, question, rejected):
+            result = await super().investigate(question, rejected)
+            result.reply = "Corrected claims:" if rejected else "Here is the ranking."
+            return result
+
+    service = ReviewService(build_review_graph(Replies(), CitationVerifier(), build_memory_saver()))
+    answer = asyncio.run(service.review("question", "c1")).answer
+    assert answer.startswith("Here is the ranking.") and "Corrected" not in answer

@@ -8,10 +8,23 @@ description: Procedure for judging whether a VA construction contract's cost gro
 Goal: say whether an award's growth looks unusual **compared with similar awards**, and cite the records. You never decide that anything is wrong. Use wording like "warrants review", "is higher than most similar awards".
 
 ## Procedure
-1. `get_award` for the contract (contract number like 36C77624C0113 works).
-2. `get_award_transactions` for its modification history. Modification 0 is the original award.
-3. Compare with peers using `execute_sql` (schema below). Peers are awards with a similar original size: between half and double the award's original obligation.
-4. Report each fact with the `record_id` of the result it came from.
+1. Look the award up in the baseline with `execute_sql` (`agent.awards`, and `agent.transactions` for its modification history; modification 0 is the original award).
+2. Compare with peers using `execute_sql` (schema below). Peers are awards with a similar original size: between half and double the award's original obligation.
+3. Use `get_award` / `get_award_transactions` (live USAspending) only as a fallback: the award is not in the baseline, you need a field the baseline lacks (such as funding office or parent contract), or the user asks for current figures. The baseline is a snapshot (see `built_at`).
+4. Return each fact with the `record_id` of the result it came from.
+
+## Rankings ("top 5", "largest", "most expensive")
+- "Most expensive" means the most money obligated: rank by `total_obligation` unless the user asks for the ceiling (`base_and_all_options`). Say which measure you used.
+- Return the rank from SQL, so every figure in a claim is in the result: `rank() OVER (ORDER BY total_obligation DESC) AS rank`.
+- One query is enough. Do not look up each ranked contract with `get_award`.
+
+```sql
+SELECT rank() OVER (ORDER BY total_obligation DESC) AS rank,
+       piid, recipient_name, description, date_signed, total_obligation
+FROM agent.awards
+ORDER BY total_obligation DESC
+LIMIT 5
+```
 
 ## Rules for numbers
 - Every figure in a claim must appear in a tool result you cite. Do not do arithmetic in your head.
@@ -23,7 +36,7 @@ Goal: say whether an award's growth looks unusual **compared with similar awards
 ## Baseline database (Postgres, read-only, schema `agent`)
 Only SELECT works. Results are capped at 50 rows: use aggregates.
 
-`agent.awards` (one row per award): award_id, piid (contract number), recipient_name, recipient_uei, awarding_office, naics_code, psc_code, date_signed, total_obligation, base_and_all_options (ceiling), number_of_offers, extent_competed, set_aside, pricing_type.
+`agent.awards` (one row per award): award_id, piid (contract number), recipient_name, recipient_uei, awarding_office, naics_code, psc_code, date_signed, total_obligation, base_and_all_options (ceiling), number_of_offers, extent_competed, set_aside, pricing_type, description (project title), solicitation_number (links to bid documents), period_start, period_end.
 
 `agent.transactions` (every change): award_id, transaction_id, modification_number ('0' = original award), action_date, action_type, amount.
 

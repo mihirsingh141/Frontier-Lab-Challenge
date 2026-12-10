@@ -2,7 +2,13 @@
 DELETE FROM analytics.awards WHERE run_id = %(run_id)s;
 DELETE FROM analytics.transactions WHERE run_id = %(run_id)s;
 
-INSERT INTO analytics.awards
+-- Columns named: ALTER TABLE adds new ones at the end, so position alone would drift
+INSERT INTO analytics.awards (
+    run_id, award_id, piid, recipient_name, recipient_uei, awarding_office, naics_code,
+    psc_code, date_signed, total_obligation, base_and_all_options, number_of_offers,
+    extent_competed, set_aside, pricing_type,
+    description, solicitation_number, period_start, period_end
+)
 SELECT run_id,
        award_id,
        detail ->> 'piid',
@@ -17,7 +23,11 @@ SELECT run_id,
        (detail -> 'latest_transaction_contract_data' ->> 'number_of_offers_received')::integer,
        detail -> 'latest_transaction_contract_data' ->> 'extent_competed_description',
        detail -> 'latest_transaction_contract_data' ->> 'type_set_aside_description',
-       detail -> 'latest_transaction_contract_data' ->> 'type_of_contract_pricing_description'
+       detail -> 'latest_transaction_contract_data' ->> 'type_of_contract_pricing_description',
+       detail ->> 'description',
+       nullif(detail -> 'latest_transaction_contract_data' ->> 'solicitation_identifier', ''),
+       (detail -> 'period_of_performance' ->> 'start_date')::date,
+       (detail -> 'period_of_performance' ->> 'end_date')::date
 FROM raw.awards
 WHERE run_id = %(run_id)s;
 

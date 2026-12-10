@@ -37,7 +37,8 @@ class Orchestrator(ABC):
 def verifier_feedback(rejected: list[Rejection], retrying: bool) -> str:
     problems = "\n".join(f"- {r.finding.claim} ({r.reason})" for r in rejected)
     action = (
-        "Support them with evidence or drop them. Return only corrected claims."
+        "Support them with evidence or drop them. Return only corrected claims, with an empty "
+        "reply."
         if retrying
         else "Do not repeat them without new evidence."
     )

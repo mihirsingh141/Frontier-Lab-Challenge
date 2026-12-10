@@ -48,28 +48,32 @@ def build_server(
 
     @server.tool(annotations=READ_ONLY)
     def get_award(award_id: str) -> dict:
-        """Get the key facts of one federal contract award: vendor, dates, obligated amount,
-        ceiling (base and all options), competition, offers received, set-aside and awarding office.
-        award_id is a contract number such as 36C77624C0113 or a USAspending ID (CONT_AWD_...).
-        Data comes from the live USAspending API (cached up to 24h; see data_as_of and stale).
+        """Get the key facts of one federal contract award live from USAspending: vendor, dates,
+        obligated amount, ceiling, competition, offers, set-aside, offices, parent contract and
+        solicitation number. A fallback: awards in the baseline are faster to read with
+        execute_sql (agent.awards). Use this when the award is not in the baseline, you need a
+        field it lacks, or current figures are asked for. award_id is a contract number such as
+        36C77624C0113 or a USAspending ID (CONT_AWD_...). Cached up to 24h (see data_as_of).
         Cite the returned record_id for any claim from this result."""
         return guarded(lambda: awards.get_award(award_id))
 
     @server.tool(annotations=READ_ONLY)
     def get_award_transactions(award_id: str) -> dict:
-        """Get the modification history of one contract award: each change with date, type and
-        dollar amount, plus the total. Use it to see how and when the contract value grew.
-        modification_number 0 is the original award. Same award_id forms as get_award.
+        """Get the modification history of one contract award live from USAspending: each change
+        with date, type and dollar amount, plus the total. A fallback: for awards in the baseline,
+        agent.transactions has the same history. modification_number 0 is the original award.
+        Same award_id forms as get_award.
         Cite the returned record_id for any claim from this result."""
         return guarded(lambda: awards.get_transactions(award_id))
 
     @server.tool(annotations=READ_ONLY)
     def execute_sql(query: str) -> dict:
         """Run one read-only SELECT against the baseline database of VA construction contracts
-        (about 1,300 awards from USAspending) to compare an award with its peers.
+        (about 1,300 awards from USAspending, a snapshot: see agent.baseline_runs). The first
+        place to look up, rank or compare awards; it is much faster than get_award.
         Views: agent.awards, agent.transactions, agent.award_growth, agent.baseline_runs.
-        Start with: SELECT table_name, column_name, data_type FROM information_schema.columns
-        WHERE table_schema = 'agent' to see the columns. Results are capped at 50 rows; use
+        The spending skill lists every column; if unsure, query information_schema.columns
+        WHERE table_schema = 'agent'. Results are capped at 50 rows; use
         aggregates (percentile_cont, count, avg) rather than listing rows. Growth should be
         compared within a similar size band. Cite the returned record_id for any claim."""
         return guarded(lambda: sql.execute(query))

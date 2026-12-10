@@ -261,6 +261,8 @@ def test_each_analyst_gets_only_its_own_tools():
     assert {t.name for t in agents["document-analyst"]["tools"]} == {
         "list_documents", "search_documents", "read_document_pages"}
     assert agents["rules-analyst"]["skills"] == ["/rules/"]
+    from src.models import AnalystReport
+    assert all(a["response_format"] is AnalystReport for a in agents.values())
 
 
 def test_rrf_scores_by_position_and_ignores_raw_scores():

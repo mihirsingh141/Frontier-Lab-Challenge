@@ -66,8 +66,9 @@ def build_review_graph(
             # Retry: the question is already in the agent's history
             result = await orchestrator.investigate(None, state["rejected"])
         return {
-            # A retry may return no reply; keep the earlier one
-            "reply": result.reply or state.get("reply", ""),
+            # A retry only fixes claims, so the first reply stays (its text would be about
+            # the correction, which the user never saw)
+            "reply": state["reply"] if state["attempts"] else result.reply,
             "findings": result.findings,
             "evidence": {**state.get("evidence", {}), **result.evidence},
             "attempts": state["attempts"] + 1,

@@ -14,6 +14,7 @@ from src.models import Finding, Source
 TRUSTED_LINKS = ("https://www.usaspending.gov/", "https://www.ecfr.gov/")
 # CONT_AWD_<contract number>_<agency>_<parent contract>_<parent agency>
 AWARD_ID = re.compile(r"^CONT_AWD_([A-Z0-9]+)_")
+MAX_LISTED = 5  # contracts named in a query's label
 
 
 def number_sources(findings: list[Finding], evidence: dict[str, str]) -> list[Source]:
@@ -43,8 +44,7 @@ def describe(number: int, record_id: str, evidence_text: str) -> Source:
     if kind == "sql":
         return Source(
             number=number, record_id=record_id, kind="query",
-            label="Comparison query on the VA construction award baseline",
-            detail=str(record.get("query", "")).strip(),
+            label=_query_label(record), detail=str(record.get("query", "")).strip(),
         )
     if kind == "ecfr":
         return Source(
@@ -56,6 +56,20 @@ def describe(number: int, record_id: str, evidence_text: str) -> Source:
     if kind == "doc":
         return _document(number, record_id, record)
     return Source(number=number, record_id=record_id, kind="other", label=record_id)
+
+
+def _query_label(record: dict) -> str:
+    """Name the contracts a query returned, so the source says what it covers."""
+    label = "Query on the VA construction award baseline"
+    rows = [r for r in record.get("rows", []) if isinstance(r, dict)]
+    contracts = list(dict.fromkeys(str(r["piid"]) for r in rows if r.get("piid")))
+    if contracts:
+        shown = ", ".join(contracts[:MAX_LISTED])
+        more = f" and {len(contracts) - MAX_LISTED} more" if len(contracts) > MAX_LISTED else ""
+        return f"{label}: {shown}{more}"
+    if rows:
+        return f"{label} ({len(rows)} row{'s' if len(rows) != 1 else ''})"
+    return label
 
 
 def _usaspending(number: int, record_id: str, rest: str, record: dict, url: str) -> Source:

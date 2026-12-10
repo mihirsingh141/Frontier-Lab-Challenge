@@ -88,7 +88,8 @@ def test_delegation_reaches_a_subagent_that_can_only_read(monkeypatch):
     result = asyncio.run(orchestrator.investigate("question", []))
 
     assert len(child_calls) == 1
-    assert child_tools == ["read_file"]
+    # read_file, plus the tool the analyst uses to hand back its structured report
+    assert child_tools == ["read_file", "AnalystReport"]
     assert [f.claim for f in result.findings] == ["c"]
 
 
