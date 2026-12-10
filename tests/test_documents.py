@@ -235,7 +235,7 @@ def test_sam_source_searches_the_year_before_the_award_without_putting_the_key_i
                 {"noticeId": "n1", "postedDate": "2023-08-15",
                  "resourceLinks": ["https://sam.gov/api/prod/opps/v3/opportunities/resources/files/abc/download"]},
             ]})
-        return httpx.Response(200, content=b"pdf bytes", headers={"content-disposition": 'attachment; filename="SOW.pdf"'})
+        return httpx.Response(200, content=b"pdf bytes", headers={"content-disposition": 'attachment; filename="Scope+of+Work%2C+Rev+1.pdf"'})
 
     options = config_with(str(tmp_path))
     source = SamApiSource(settings_with(), options, transport=httpx.MockTransport(handler))
@@ -247,8 +247,8 @@ def test_sam_source_searches_the_year_before_the_award_without_putting_the_key_i
     assert [(f.notice_id, f.posted_date) for f in files] == [("n1", "2023-08-15")]
 
     fetched = source.fetch(files[0])
-    assert fetched == FetchedFile("SOW.pdf", b"pdf bytes")
-    assert (tmp_path / "36C10D23R0006" / "SOW.pdf").read_bytes() == b"pdf bytes"  # saved for the folder source
+    assert fetched == FetchedFile("Scope of Work, Rev 1.pdf", b"pdf bytes")
+    assert (tmp_path / "36C10D23R0006" / "Scope of Work, Rev 1.pdf").read_bytes() == b"pdf bytes"  # saved for the folder source
     assert "api_key" not in str(seen[1].url)  # the key goes to the API only, never to the download host
 
 

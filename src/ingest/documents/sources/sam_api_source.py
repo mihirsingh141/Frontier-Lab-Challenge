@@ -2,6 +2,7 @@ import logging
 import re
 from datetime import date, timedelta
 from pathlib import Path
+from urllib.parse import unquote_plus
 
 import httpx
 
@@ -68,7 +69,8 @@ class SamApiSource(DocumentSource):
     def fetch(self, file: SourceFile) -> FetchedFile:
         data, disposition = self._download.request_file("GET", file.uri)
         match = NAME_IN_HEADER.search(disposition or "")
-        name = Path(match.group(1)).name if match else f"{file.uri.rstrip('/').split('/')[-2]}.bin"
+        # SAM.gov sends names URL-encoded, with + for spaces (checked on real downloads)
+        name = Path(unquote_plus(match.group(1))).name if match else f"{file.uri.rstrip('/').split('/')[-2]}.bin"
         folder = self._root / file.solicitation_number
         folder.mkdir(parents=True, exist_ok=True)
         (folder / name).write_bytes(data)  # the folder source reads it from here next time

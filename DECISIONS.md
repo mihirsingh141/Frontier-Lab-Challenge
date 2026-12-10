@@ -55,4 +55,6 @@
 
 | 2026-12-10 | Files with no extractable text (scans, drawings) are classified from a picture of their first page, rendered with `pypdfium2` (about 1,024 px PNG) and sent to the Decisions API; file-name rules are only the last resort when the API fails or is unsure | File names only for those files; `pymupdf` for rendering | Classification always looks at content. `pypdfium2` is Apache/BSD licensed, while `pymupdf` is AGPL, which would need a legal check in client work. Images cost more tokens than text, accepted because indexing is a one-off |
 
+| 2026-12-10 | No OCR for now | OCRmyPDF/Tesseract, docTR | Measured on all 28 files of solicitation 36C77622B0026 (26 PDFs, 1,260 pages): no scanned text documents. Only 2 PDFs (8%) have no text, a drawing sheet built from image tiles and a site photo; the 70 low-text pages in the spec book are blank or divider pages. Drawings are CAD exports with real text. One notice from one office, so revisit if other packages differ |
+
 **Proposed, not yet confirmed:** read-through API cache kept separate from the peer baseline.
