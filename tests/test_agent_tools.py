@@ -121,3 +121,21 @@ def test_read_file_cannot_reach_the_real_disk(monkeypatch):
 
     assert "not found" in results[-1].lower()
     assert "def test_read_file" not in results[-1]
+
+
+def test_a_failed_handoff_becomes_a_message_and_other_tool_errors_still_raise():
+    from types import SimpleNamespace
+
+    from src.agents.middleware import AnalystFailureMiddleware
+
+    async def broken(request):
+        raise ValueError("report cut off")
+
+    def request(name):
+        return SimpleNamespace(tool_call={"name": name, "id": "c1", "args": {"subagent_type": "document-analyst"}})
+
+    middleware = AnalystFailureMiddleware()
+    message = asyncio.run(middleware.awrap_tool_call(request("task"), broken))
+    assert message.status == "error" and "document-analyst failed" in message.content
+    with pytest.raises(ValueError):
+        asyncio.run(middleware.awrap_tool_call(request("execute_sql"), broken))

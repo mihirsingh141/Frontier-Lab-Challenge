@@ -12,7 +12,11 @@ TOOLS_BY_AGENT = {
     "rules-analyst": {"search_rules", "get_rule"},
     "document-analyst": {"list_documents", "search_documents", "read_document_pages"},
 }
-SKILLS_BY_AGENT = {"spending-analyst": "/spending/", "rules-analyst": "/rules/"}
+SKILLS_BY_AGENT = {
+    "spending-analyst": "/spending/",
+    "document-analyst": "/documents/",
+    "rules-analyst": "/rules/",
+}
 
 
 def build_subagents(

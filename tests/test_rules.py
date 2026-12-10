@@ -261,6 +261,7 @@ def test_each_analyst_gets_only_its_own_tools():
     assert {t.name for t in agents["document-analyst"]["tools"]} == {
         "list_documents", "search_documents", "read_document_pages"}
     assert agents["rules-analyst"]["skills"] == ["/rules/"]
+    assert agents["document-analyst"]["skills"] == ["/documents/"]
     from src.models import AnalystReport
     assert all(a["response_format"] is AnalystReport for a in agents.values())
 

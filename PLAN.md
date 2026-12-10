@@ -82,7 +82,8 @@ Safety of `execute_sql` rests on the database role, not on checking the query te
 |---|---|---|
 | `cost-growth-review` (baseline schema, SQL-first rule, rankings, rules for numbers) | Spending analyst | Built |
 | `rule-lookup` | Rules analyst | Built |
-| `competition-review`, `scope-comparison` | Spending / document analyst | Not planned this week |
+| `competition-review` (offers vs similar-size awards competed the same way) | Spending analyst | Built |
+| `scope-comparison` (find, read and cite pages; amendments in order; compare with the award) | Document analyst | Built |
 
 ## API
 

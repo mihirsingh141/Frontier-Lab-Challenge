@@ -8,6 +8,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import HumanMessage
 from langchain_core.tools import BaseTool
 
+from src.agents.middleware import AnalystFailureMiddleware
 from src.agents import prompts
 from src.agents.evidence import EvidenceRecorder, current_recorder
 from src.agents.harness import restrict_default_tools
@@ -77,7 +78,7 @@ class DeepAgentOrchestrator(Orchestrator):
             # the skills folder, and every write tool is excluded, so it is read-only.
             backend=FilesystemBackend(root_dir=SKILLS_DIR, virtual_mode=True) if use_skills else None,
             response_format=InvestigationOutput,
-            middleware=[summarization],
+            middleware=[summarization, AnalystFailureMiddleware()],
             # True = keep this agent's state per conversation, using the parent graph's
             # checkpointer. A separate saver here would be ignored when nested.
             # Only valid inside a parent graph, so standalone use sets remember=False.
