@@ -32,6 +32,7 @@ class DocumentChunk:
     posted_date: str
     file_name: str
     doc_type: str  # specification, amendment, drawing...
+    classified_by: str  # rules or decisions, so labels can be audited
     page: int
     chunk: int
     text: str

@@ -119,6 +119,13 @@ class DocumentsConfig(BaseModel):
     max_file_mb: PositiveFloat = 25  # larger files are skipped
     # A PDF page with less text than this is treated as an image (a scan or a drawing)
     min_chars_per_page: PositiveInt = 40
+    # How file types are labelled: "decisions" (OpenAI Decisions API, falls back to rules) or "rules"
+    classifier: str = "decisions"
+    classifier_model: str = "gpt-6-luna"  # the only model the Decisions API supports
+    classifier_max_chars: PositiveInt = 4000  # of the first pages, sent with the file name
+    # Below this the model's label is not trusted and the rule-based one is used. A starting
+    # point: set it from labelled examples once we have them.
+    classifier_min_confidence: float = 0.6
     lexical_index: str = "documents-lexical"
     vector_index: str = "documents-vector"
     sam_base_url: str = "https://api.sam.gov/opportunities/v2"

@@ -38,6 +38,7 @@ class HybridDocumentIndex(DocumentIndex):
         return {
             "solicitation_number": chunk.solicitation_number, "notice_id": chunk.notice_id,
             "posted_date": chunk.posted_date, "file_name": chunk.file_name, "doc_type": chunk.doc_type,
+            "classified_by": chunk.classified_by,
             "page": chunk.page, "chunk": chunk.chunk, "text_extracted": int(chunk.text_extracted),
         }
 

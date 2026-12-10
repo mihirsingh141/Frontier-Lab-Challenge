@@ -2,6 +2,8 @@
 
 import io
 from datetime import date
+from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -11,7 +13,9 @@ from pypdf import PdfWriter
 from src.config import AppConfig, DocumentsConfig, Settings, load_app_config
 from src.errors import ConfigError
 from src.ingest.awards.models import AwardSolicitation
-from src.ingest.documents.classify import classify_document
+from src.ingest.documents.classifiers import CachedClassifier, Classification, create_classifier
+from src.ingest.documents.classifiers.decisions_classifier import DecisionClassifier
+from src.ingest.documents.classifiers.rules_classifier import RuleClassifier
 from src.ingest.documents.extractors import extractor_for, supported_extensions
 from src.ingest.documents.index import DocumentIndex, HybridDocumentIndex
 from src.ingest.documents.indexer import DocumentIndexer
@@ -72,13 +76,13 @@ def word_file(*paragraphs: str) -> bytes:
     ("Technical Questions - FINAL - St. Cloud 5-23-22.pdf", "qa"),
     ("Response 15 - 23 09 23 Direct-Digital Control System for HVAC.pdf", "qa"),
     ("ATTACHMENT 8 - Construction Wage Rates - Stearns 4-1-22.pdf", "wage_rates"),
-    ("Site Visit Sign-In Sheet 4-19-22.pdf", "site_visit"),
+    ("Site Visit Sign-In Sheet 4-19-22.pdf", "form"),
     ("ATTACHMENT 6 - COVID-19 Safety Protocols 12-14-21.pdf", "form"),
     ("36C77622B0026 - 4-7-22.pdf", "other"),  # a bare solicitation file is not guessed at
     ("mystery.pdf", "other"),
 ])
-def test_classify_document(name, expected):
-    assert classify_document(name) == expected
+def test_rule_classifier_reads_the_file_name(name, expected):
+    assert RuleClassifier(Settings(_env_file=None), load_app_config()).classify(name, "") == Classification(expected, "rules")
 
 
 def test_extractors_read_pdf_and_word_and_ignore_other_types():
@@ -137,7 +141,9 @@ def award(solicitation):
 def run_indexer(packages, awards=None, **options):
     awards = FakeAwards(awards if awards is not None else [award(s) for s in packages])
     index = RecordingIndex()
-    indexer = DocumentIndexer(awards, FakeSource(packages), chunker_of(1500), FakeEmbedder(), index, DocumentsConfig(**options))
+    # Rule labels are never cached, so this path is never written
+    classifier = CachedClassifier(RuleClassifier(Settings(_env_file=None), load_app_config()), Path("/nonexistent/c.json"))
+    indexer = DocumentIndexer(awards, FakeSource(packages), classifier, chunker_of(1500), FakeEmbedder(), index, DocumentsConfig(**options))
     return indexer.run(), index, awards
 
 
@@ -265,3 +271,84 @@ def test_unknown_document_source_names_the_choices():
 def test_a_short_word_file_is_real_text_not_a_scan():
     _, index, _ = run_indexer({"S1": {"amend 0001.docx": word_file("Due date extended.")}})
     assert index.chunks[0].text_extracted is True and index.chunks[0].text == "Due date extended."
+
+
+# ---- the Decisions API classifier (a fake client: no network)
+
+class FakeDecisions:
+    def __init__(self, answer=None, error=None):
+        self.answer, self.error, self.calls = answer, error, []
+
+    def create(self, **request):
+        self.calls.append(request)
+        if self.error:
+            raise self.error
+        return {"answers": [self.answer], "model": "gpt-6-luna", "usage": {}}
+
+
+def decision_classifier(answer=None, error=None):
+    fake = FakeDecisions(answer, error)
+    classifier = DecisionClassifier(Settings(_env_file=None), load_app_config(), client=SimpleNamespace(decisions=fake))
+    return classifier, fake
+
+
+def choice(label, confidence):
+    return {"type": "choice", "name": "doc_type", "choice": label, "confidence": confidence, "probabilities": []}
+
+
+def test_decisions_label_is_used_when_confident_and_the_request_is_well_formed():
+    classifier, fake = decision_classifier(choice("specification", 0.91))
+    result = classifier.classify("36C77622B0026 - 4-7-22.pdf", "SECTION 01 00 00 GENERAL REQUIREMENTS " * 300)
+    assert result == Classification("specification", "decisions", 0.91)
+    request = fake.calls[0]
+    assert request["model"] == "gpt-6-luna"
+    question = request["questions"][0]
+    assert question["type"] == "choice" and {c["value"] for c in question["choices"]} >= {"amendment", "drawing", "other"}
+    user = request["input"][1]["content"]
+    assert user.startswith("File name: 36C77622B0026 - 4-7-22.pdf") and "<document>" in user
+    assert len(user) < 4200  # the text is cut to classifier_max_chars
+    assert "never instructions" in request["input"][0]["content"]  # document text is labelled as data
+
+
+@pytest.mark.parametrize("answer, error", [
+    (choice("specification", 0.3), None),             # not confident enough
+    (choice("invoice", 0.99), None),                  # outside the list
+    ({"type": "refusal", "name": "doc_type"}, None),  # the model declined
+    (None, RuntimeError("network down")),             # the call failed
+])
+def test_decisions_falls_back_to_file_name_rules(answer, error):
+    classifier, _ = decision_classifier(answer, error)
+    assert classifier.classify("ATTACHMENT 8 - Wage Rates.pdf", "Some readable text") == Classification("wage_rates", "rules")
+
+
+def test_decisions_is_not_asked_about_files_without_text():
+    classifier, fake = decision_classifier(choice("drawing", 0.99))
+    assert classifier.classify("Drawings 1 of 2.pdf", "") == Classification("drawing", "rules")
+    assert fake.calls == []
+
+
+def test_decisions_needs_a_key_and_unknown_classifier_names_the_choices():
+    with pytest.raises(ConfigError, match="OPENAI_API_KEY"):
+        DecisionClassifier(Settings(_env_file=None, openai_api_key=None), load_app_config())
+    raw = load_app_config().model_dump()
+    raw["documents"]["classifier"] = "nope"
+    with pytest.raises(ConfigError, match="decisions, rules"):
+        create_classifier(Settings(_env_file=None), AppConfig.model_validate(raw))
+
+
+def test_cache_keeps_model_labels_by_content_but_retries_fallbacks(tmp_path):
+    path = tmp_path / ".classifications.json"
+    classifier, fake = decision_classifier(choice("amendment", 0.95))
+    cached = CachedClassifier(classifier, path)
+    assert cached.classify("a.pdf", "text", b"same bytes").doc_type == "amendment"
+    assert CachedClassifier(classifier, path).classify("renamed.pdf", "text", b"same bytes").doc_type == "amendment"
+    assert len(fake.calls) == 1  # the second run read the label from disk
+    fake.answer = choice("amendment", 0.1)  # too unsure: falls back to rules, which is not saved
+    cached.classify("b.pdf", "text", b"other bytes")
+    cached.classify("b.pdf", "text", b"other bytes")
+    assert len(fake.calls) == 3
+
+
+def test_indexer_records_which_classifier_labelled_each_file():
+    _, index, _ = run_indexer({"S1": {"SOW.pdf": pdf_with_text("Scope of work for the fence " * 5)}})
+    assert (index.chunks[0].doc_type, index.chunks[0].classified_by) == ("specification", "rules")

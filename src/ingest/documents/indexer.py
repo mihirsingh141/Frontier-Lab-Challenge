@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from src.config import DocumentsConfig
 from src.ingest.awards.models import AwardSolicitation
-from src.ingest.documents.classify import classify_document
+from src.ingest.documents.classifiers import CachedClassifier
 from src.ingest.documents.extractors import extractor_for
 from src.ingest.documents.index import DocumentIndex
 from src.ingest.documents.models import DocumentChunk, Page, SourceFile
@@ -34,12 +34,13 @@ class DocumentIndexer:
         self,
         awards: SolicitationRepository,
         source: DocumentSource,
+        classifier: CachedClassifier,
         chunker: BaseChunker,
         embedder: BaseEmbedder,
         index: DocumentIndex,
         options: DocumentsConfig,
     ) -> None:
-        self._awards, self._source, self._chunker = awards, source, chunker
+        self._awards, self._source, self._classifier, self._chunker = awards, source, classifier, chunker
         self._embedder, self._index, self._options = embedder, index, options
 
     def run(self) -> IndexReport:
@@ -69,8 +70,11 @@ class DocumentIndexer:
     def _file_chunks(self, file: SourceFile, report: IndexReport) -> Iterator[DocumentChunk]:
         fetched = self._source.fetch(file)
         label = f"{file.solicitation_number}/{fetched.name}"
-        doc_type = classify_document(fetched.name)
         pages = self._read_pages(fetched.name, fetched.data)
+        # Labelled from the name and the first pages; files we cannot read get the name only
+        opening = "\n".join(p.text for p in (pages or [])[:2])
+        kind = self._classifier.classify(fetched.name, opening, fetched.data)
+        doc_type = kind.doc_type
         if pages is None:
             logger.info("%s: placeholder only (unsupported, too large or no text)", label)
             report.files_without_text.append(label)
@@ -89,7 +93,7 @@ class DocumentIndexer:
         for (page, position, text), vector in zip(pieces, vectors, strict=True):
             yield DocumentChunk(
                 solicitation_number=file.solicitation_number, notice_id=file.notice_id,
-                posted_date=file.posted_date, file_name=fetched.name, doc_type=doc_type,
+                posted_date=file.posted_date, file_name=fetched.name, doc_type=doc_type, classified_by=kind.method,
                 page=page, chunk=position, text=text, text_extracted=extracted,
                 embedding=array("f", vector),
             )

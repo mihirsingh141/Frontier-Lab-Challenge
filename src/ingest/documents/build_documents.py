@@ -2,8 +2,10 @@
 
 import logging
 import sys
+from pathlib import Path
 
 from src.config import load_app_config, settings
+from src.ingest.documents.classifiers import CachedClassifier, create_classifier
 from src.ingest.documents.index import HybridDocumentIndex
 from src.ingest.documents.indexer import DocumentIndexer
 from src.ingest.documents.sources import create_document_source
@@ -27,6 +29,8 @@ def main() -> None:
     indexer = DocumentIndexer(
         create_backend(settings, config).solicitations(),
         create_document_source(settings, config),
+        # Model labels are kept next to the files, so a rerun does not pay for them again
+        CachedClassifier(create_classifier(settings, config), Path(options.folder) / ".classifications.json"),
         create_chunker(settings, config),
         create_embedder(settings, config),
         index,

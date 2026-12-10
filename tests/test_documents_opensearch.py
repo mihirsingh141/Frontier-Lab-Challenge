@@ -15,7 +15,7 @@ pytestmark = pytest.mark.skipif(not os.getenv("TEST_OPENSEARCH"), reason="set TE
 
 
 def chunk(solicitation, file_name, doc_type, text, vector, extracted=True):
-    return DocumentChunk(solicitation, "n1", "2023-08-15", file_name, doc_type, 1, 0, text, extracted, array("f", vector))
+    return DocumentChunk(solicitation, "n1", "2023-08-15", file_name, doc_type, "rules", 1, 0, text, extracted, array("f", vector))
 
 
 def test_solicitation_and_type_filters_work_in_both_stores_on_scratch_indices():

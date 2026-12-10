@@ -74,7 +74,7 @@ src/
   mcp_server/         tools and their services
   ingest/awards/      USAspending ingestion (search, fetch, retry rounds)
   ingest/rules/       builds the rules search index from eCFR
-  ingest/documents/   builds the solicitation-document index (sources/, extractors/, classify, indexer)
+  ingest/documents/   builds the solicitation-document index (sources/, extractors/, classifiers/, indexer)
   skills/             SKILL.md files, one folder per analyst
   utils/llm_provider/ chat model classes (anthropic, openai)
   utils/embeddings/   text-to-vector models (openai)
