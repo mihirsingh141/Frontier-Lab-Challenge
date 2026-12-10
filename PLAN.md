@@ -20,7 +20,7 @@ This assistant answers questions about VA construction contracts and assembles c
 
 1. **Evaluation set: not started, the biggest gap.** About 20 golden cases with a scorer; report pass rate honestly; ideally compare models and a single-agent baseline.
 2. **Verifier agent:** a model that judges each finding and the reply against the cited records (binary pass/fail). Only the citation check runs today.
-3. **Scope rule:** the orchestrator should decline off-topic requests. Today nothing blocks them (an off-topic reply is shown as written).
+3. **Scope rule:** built 2026-12-11 (prompt only); to be measured in the evaluation.
 4. **Token budget per turn:** not built (a step limit and per-call token caps are).
 5. **README and demo:** demo path of 2–3 questions, warm caches, recorded backup, architecture diagram updated.
 
@@ -157,7 +157,7 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 |---|---|
 | Read-only tools, read-only database role, input validation (question length, IDs, model from a list) | Built |
 | Citation verification (cited records were really returned) | Built. Figure check removed 2026-12-11; verifier agent next |
-| Off-topic requests declined | Not built (scope rule planned) |
+| Off-topic requests declined | Built: scope rule in the orchestrator prompt (7 of 8 live checks as intended; a DoD question got the generic decline instead of naming the VA-only data) |
 | Step limit (40 per agent run), per-request timeouts, retries with backoff and jitter, stale cache when an API is down | Built |
 | Queue cap per conversation, Stop, turns that survive a closed tab | Built |
 | Token limit per turn | Not built |
