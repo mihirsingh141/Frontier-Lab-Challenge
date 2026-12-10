@@ -9,6 +9,8 @@ It does not detect fraud or make decisions. See [PLAN.md](PLAN.md).
 `GET /conversations` lists past conversations (newest first) and `GET /conversations/{id}` returns one's turns; the UI shows them in its sidebar, and clicking one continues it.
 Chat history is kept in Postgres (`checkpointer: postgres` in `config/config.yaml`), so it survives restarts; set `checkpointer: memory` for throwaway runs.
 
+Every turn is traced to MLflow (`make api` starts it): open http://localhost:5001, experiment `contract-review`, Traces tab, and group by Session to see each conversation's turns, with every model call (latency, tokens) and tool call (inputs, outputs, latency). MLflow uses port 5001 because macOS uses 5000 for AirPlay. Set `tracing.backend: none` to turn it off; if MLflow is not running the API logs a warning and runs untraced.
+
 ## Build the peer baseline
 
 Needs Postgres running and the API started. The default scope is VA construction contracts first awarded

@@ -63,8 +63,11 @@ def test_review_rejects_bad_conversation_id():
 
 
 def test_startup_opens_the_checkpointer(monkeypatch):
-    # Memory storage, so this test needs no database
-    memory = load_app_config().model_copy(update={"checkpointer": "memory"})
+    # Memory storage and no tracing, so this test needs no database or MLflow
+    config = load_app_config()
+    memory = config.model_copy(update={
+        "checkpointer": "memory", "tracing": config.tracing.model_copy(update={"backend": "none"}),
+    })
     monkeypatch.setattr("app.main.load_app_config", lambda: memory)
     # The with-block runs the app's startup and shutdown
     with TestClient(app):

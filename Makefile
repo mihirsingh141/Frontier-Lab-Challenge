@@ -1,9 +1,10 @@
 # Usage: make api-ui (both), or make api and make ui in two terminals
 .PHONY: api ui api-ui index-rules index-documents
 
-# Starts the database if it is not running (the API and its MCP tools need it), then the API
+# Starts what the API uses if it is not running: the database, the search index (rules and
+# documents) and MLflow (traces), then the API
 api:
-	docker compose up -d --wait postgres
+	docker compose up -d --wait postgres opensearch mlflow
 	LANGGRAPH_STRICT_MSGPACK=true uv run python -m app.main
 
 ui:

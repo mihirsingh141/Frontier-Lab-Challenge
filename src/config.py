@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     postgres_host: str | None = None
     # Same idea for the rules search service
     opensearch_host: str | None = None
+    # And for the MLflow server (Compose reaches it as http://mlflow:5000)
+    mlflow_tracking_uri: str | None = None
 
 
 class PostgresConfig(BaseModel):
@@ -148,6 +150,16 @@ class ToolsConfig(BaseModel):
     ecfr_base_url: str = "https://www.ecfr.gov/api"
 
 
+class TracingConfig(BaseModel):
+    """Traces of agent runs: model calls, tool calls, timings and tokens, per conversation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    backend: str = "none"  # "mlflow" or "none"
+    tracking_uri: str = "http://127.0.0.1:5001"
+    experiment: str = "contract-review"
+
+
 class AppConfig(BaseModel):
     """Everything in config/config.yaml."""
 
@@ -174,6 +186,7 @@ class AppConfig(BaseModel):
     vector_store: VectorStoreConfig = VectorStoreConfig()
     rules_search: RulesSearchConfig = RulesSearchConfig()
     documents: DocumentsConfig = DocumentsConfig()
+    tracing: TracingConfig = TracingConfig()
 
 
 def load_app_config(path: Path = CONFIG_PATH) -> AppConfig:

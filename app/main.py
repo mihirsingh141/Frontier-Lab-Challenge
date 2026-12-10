@@ -10,12 +10,18 @@ from src.agents.mcp_tools import McpToolbox
 from src.config import load_app_config, settings
 from src.errors import ConfigError
 from src.utils.checkpointer import create_checkpointer_provider
+from src.utils.tracing import create_tracer
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    config = load_app_config()
+    # Before the agents are built, so autologging sees every model and tool call
+    tracer = create_tracer(settings, config)
+    tracer.start()
+    app.state.tracer = tracer
     # Database connections are opened once and closed on shutdown
-    provider = create_checkpointer_provider(settings, load_app_config())
+    provider = create_checkpointer_provider(settings, config)
     # The MCP server subprocess starts with the app and stops with it
     async with provider.open() as storage, McpToolbox() as toolbox:
         app.state.checkpointer = storage.checkpointer

@@ -13,18 +13,27 @@ from src.config import load_app_config, settings
 from src.models import ReviewResult
 from src.utils.checkpointer.conversation_store import ConversationStore
 from src.utils.llm_provider import create_chat_model
+from src.utils.tracing import BaseTracer
+from src.utils.tracing.none_tracer import NoTracer
 
 logger = logging.getLogger(__name__)
 
 
 class ReviewService:
-    def __init__(self, graph: CompiledStateGraph, conversations: ConversationStore | None = None) -> None:
+    def __init__(
+        self,
+        graph: CompiledStateGraph,
+        conversations: ConversationStore | None = None,
+        tracer: BaseTracer | None = None,
+    ) -> None:
         self._graph, self._conversations = graph, conversations
+        self._tracer = tracer or NoTracer(settings, load_app_config())
 
     async def review(self, question: str, conversation_id: str) -> ReviewResult:
         # thread_id tells the checkpointer which conversation's state to load and save
         config = {"configurable": {"thread_id": conversation_id}}
-        state = await self._graph.ainvoke(new_turn(question), config)
+        with self._tracer.conversation(conversation_id):  # the trace is filed under this conversation
+            state = await self._graph.ainvoke(new_turn(question), config)
         result = ReviewResult(
             answer=state["answer"], findings=state["verified"], rejected=state["rejected"],
             sources=state["sources"],
@@ -43,6 +52,7 @@ def build_review_service(
     checkpointer: BaseCheckpointSaver,
     tools: list[BaseTool] | None = None,
     conversations: ConversationStore | None = None,
+    tracer: BaseTracer | None = None,
 ) -> ReviewService:
     config = load_app_config()
     model = create_chat_model(config.orchestrator_provider, config.orchestrator_model, settings)
@@ -53,4 +63,4 @@ def build_review_service(
     )
     verifier = CompositeVerifier([CitationVerifier(), FigureVerifier()])
     graph = build_review_graph(orchestrator, verifier, checkpointer)
-    return ReviewService(graph, conversations)
+    return ReviewService(graph, conversations, tracer)

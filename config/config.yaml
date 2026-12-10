@@ -98,3 +98,10 @@ documents:
   vector_index: documents-vector
   sam_base_url: https://api.sam.gov/opportunities/v2
   requests_per_second: 0.5  # personal keys have a small daily quota
+
+# Traces of every agent run, grouped by conversation in the MLflow UI (http://localhost:5001).
+# backend: mlflow or none. If MLflow is not running, the API logs a warning and runs untraced.
+tracing:
+  backend: mlflow
+  tracking_uri: http://127.0.0.1:5001  # Compose overrides this with MLFLOW_TRACKING_URI
+  experiment: contract-review

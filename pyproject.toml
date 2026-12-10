@@ -27,6 +27,7 @@ dependencies = [
     "openai>=3.66.0",
     "pypdfium2>=5.15.2",
     "pillow>=13.0.0",
+    "mlflow-tracing>=3.18.1",
 ]
 
 [project.optional-dependencies]

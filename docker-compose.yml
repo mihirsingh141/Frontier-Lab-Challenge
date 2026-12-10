@@ -10,6 +10,7 @@ services:
       # Inside Compose the database is reached by its service name
       POSTGRES_HOST: postgres
       OPENSEARCH_HOST: opensearch
+      MLFLOW_TRACKING_URI: http://mlflow:5000
     depends_on:
       postgres:
         condition: service_healthy
@@ -70,6 +71,32 @@ services:
       retries: 12
     restart: unless-stopped
 
+  mlflow:
+    # Traces of every agent run (model calls, tool calls, latency, tokens), grouped by conversation
+    image: ghcr.io/mlflow/mlflow:v3.18.1
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      # SQLite in a volume: the image has no Postgres driver, and one local file is enough here
+      - --backend-store-uri=sqlite:////mlflow/mlflow.db
+      - --artifacts-destination=/mlflow/artifacts
+      # Requests must name one of these hosts (MLflow's protection against DNS rebinding)
+      - --allowed-hosts=localhost:5001,127.0.0.1:5001,mlflow:5000
+    ports:
+      # 5001 on the host: macOS uses 5000 for AirPlay Receiver
+      - "127.0.0.1:5001:5000"
+    volumes:
+      - mlflow_data:/mlflow
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   opensearch_data:
+  mlflow_data:

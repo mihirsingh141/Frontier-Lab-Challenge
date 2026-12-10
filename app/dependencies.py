@@ -14,7 +14,9 @@ def get_review_service(request: Request) -> ReviewService:
     # The checkpointer was opened at startup and lives as long as the app.
     state = request.app.state
     if not hasattr(state, "review_service"):
-        state.review_service = build_review_service(state.checkpointer, state.tools, state.conversations)
+        state.review_service = build_review_service(
+            state.checkpointer, state.tools, state.conversations, state.tracer
+        )
     return state.review_service
 
 
