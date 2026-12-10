@@ -136,3 +136,33 @@ def test_tool_descriptions_stay_short_and_name_the_thing_asked_for():
     assert describe_tool("search_documents", {"query": "scope of work"}) == 'search_documents "scope of work"'
     assert describe_tool("execute_sql", {"query": "SELECT 1"}) == "query the baseline database"
     assert len(describe_tool("search_rules", {"query": "x" * 500})) < 90
+
+
+def test_the_turn_log_writes_handoffs_tool_calls_and_a_summary(caplog):
+    from langchain_core.messages import AIMessage, ToolMessage
+
+    from src.agents.turn_log import TurnLog
+
+    caplog.set_level("INFO", logger="review")
+    tracker, log = ProgressTracker(), TurnLog("abcdef1234", "How much did 36C26124C0093 grow?")
+    error = [{"type": "text", "text": 'Error executing tool execute_sql: column "x" does not exist'}]
+    failed = ToolMessage(error, tool_call_id="c", status="error")  # how MCP errors arrive
+    model = AIMessage("", usage_metadata={"input_tokens": 100, "output_tokens": 20, "total_tokens": 120})
+    events = [
+        event("on_tool_start", "task", "t1", {"input": {"subagent_type": "spending-analyst", "description": "Find it"}}),
+        event("on_tool_start", "execute_sql", "t2", {"input": {"query": "SELECT x"}}, "spending-analyst"),
+        event("on_tool_end", "execute_sql", "t2", {"output": failed}, "spending-analyst"),
+        event("on_chat_model_end", "ChatOpenAI", "t3", {"output": model}),
+        event("on_tool_end", "task", "t1"),
+    ]
+    for e in events:
+        log.event(e, tracker.step(e))
+    log.finished({"verified": [1, 2], "rejected": [], "attempts": 1})
+
+    lines = [r.getMessage() for r in caplog.records]
+    assert all(line.startswith("[abcdef12]") for line in lines)
+    assert "new turn: How much did 36C26124C0093 grow?" in lines[0]
+    assert "Orchestrator: → Spending analyst: Find it" in lines[1]
+    assert 'Spending analyst: query the baseline database' in lines[2] and 'FAILED: column "x" does not exist' in lines[2]
+    assert "Spending analyst: finished (" in lines[3]
+    assert "2 finding(s), 0 rejected, 1 model calls, 120 tokens, 1 tool calls (1 failed)" in lines[4]

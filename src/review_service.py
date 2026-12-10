@@ -11,6 +11,7 @@ from langgraph.graph.state import CompiledStateGraph
 from src.agents.graph import build_review_graph, new_turn
 from src.agents.orchestrator import DeepAgentOrchestrator
 from src.agents.progress import ProgressStep, ProgressTracker
+from src.agents.turn_log import TurnLog
 from src.agents.verifier import CitationVerifier
 from src.config import load_app_config, settings
 from src.models import ReviewResult
@@ -41,23 +42,31 @@ class ReviewService:
     ) -> ReviewResult:
         # thread_id tells the checkpointer which conversation's state to load and save
         config = {"configurable": {"thread_id": conversation_id}}
-        tracker, state = ProgressTracker(), None
+        tracker, turn_log, state = ProgressTracker(), TurnLog(conversation_id, question), None
         try:
             with self._tracer.conversation(conversation_id):  # the trace is filed under this conversation
                 # Same run as ainvoke, but every step (including inside the sub-agents) is also
-                # reported as an event, which is how the UI shows progress
+                # reported as an event, which is how the UI shows progress and the terminal logs
                 async for event in self._graph.astream_events(new_turn(question), config, version="v2"):
                     if not event.get("parent_ids") and event["event"] == "on_chain_end":
                         state = event["data"]["output"]  # the outermost run ending: the final state
-                    elif on_step is not None and (step := tracker.step(event)):
+                        continue
+                    step = tracker.step(event)
+                    turn_log.event(event, step)
+                    if on_step is not None and step is not None:
                         on_step(step)
         except asyncio.CancelledError:
             # The user pressed Stop. The agent's own steps up to here are already in the
             # checkpointer; close the turn and record it, then let the cancellation finish.
+            turn_log.stopped()
             await self._record_stopped(question, conversation_id, config)
+            raise
+        except Exception as error:
+            turn_log.failed(error)
             raise
         if state is None:
             raise RuntimeError("The review graph ended without a final state")
+        turn_log.finished(state)
         result = ReviewResult(
             answer=state["answer"], findings=state["verified"], rejected=state["rejected"],
             sources=state["sources"],

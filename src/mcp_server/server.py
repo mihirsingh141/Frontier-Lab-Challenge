@@ -4,8 +4,6 @@ Tool descriptions are what the model reads to choose a tool, so they say what ea
 returns and when to prefer it.
 """
 
-import logging
-import sys
 
 import httpx
 from mcp.server.fastmcp import FastMCP
@@ -27,6 +25,7 @@ from src.utils.http.rate_limiter import RateLimiter
 from src.utils.repository import create_backend
 from src.utils.store.lexical_store import create_lexical_store
 from src.utils.store.vector_store import create_vector_store
+from src.utils.logging_setup import configure_logging
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=True)
 
@@ -160,6 +159,5 @@ def build_default_server(app_settings: Settings, config: AppConfig) -> FastMCP:
 
 
 def main() -> None:
-    # stdout carries the MCP protocol, so logs must go to stderr
-    logging.basicConfig(level=logging.INFO, stream=sys.stderr)
+    configure_logging()  # to stderr: stdout carries the MCP protocol
     build_default_server(settings, load_app_config()).run()  # stdio transport

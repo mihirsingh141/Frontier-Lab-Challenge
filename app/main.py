@@ -10,6 +10,7 @@ from src.agents.mcp_tools import McpToolbox
 from src.config import load_app_config, settings
 from src.errors import ConfigError
 from src.utils.checkpointer import create_checkpointer_provider
+from src.utils.logging_setup import configure_logging
 from src.utils.tracing import create_tracer
 
 
@@ -45,6 +46,7 @@ def config_error(_: Request, error: ConfigError) -> JSONResponse:
 
 
 def main() -> None:
+    configure_logging()
     uvicorn.run(app, host=settings.api_host, port=settings.api_port)
 
 

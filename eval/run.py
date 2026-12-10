@@ -28,6 +28,7 @@ from src.agents.mcp_tools import McpToolbox
 from src.config import load_app_config, settings
 from src.review_service import build_review_service
 from src.utils.checkpointer.memory_checkpointer import build_memory_saver
+from src.utils.logging_setup import configure_logging
 from src.utils.llm_provider.base import create_chat_model
 from src.utils.tracing import create_tracer
 
@@ -106,6 +107,7 @@ def main() -> None:
     parser.add_argument("--judge", default=DEFAULT_JUDGE, help=f"provider/model (default {DEFAULT_JUDGE})")
     parser.add_argument("--no-judge", action="store_true", help="code checks only")
     args = parser.parse_args()
+    configure_logging()  # each case's hand-offs and tool calls show as it runs
 
     config = load_app_config()
     if config.tracing.backend != "mlflow":
