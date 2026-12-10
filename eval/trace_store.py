@@ -3,6 +3,7 @@ tested on a saved trace without a server."""
 
 import time
 
+import httpx
 import mlflow
 from mlflow.entities import Trace
 
@@ -36,3 +37,11 @@ def find_turn_traces(experiment_id: str, conversation_id: str, wait_seconds: flo
     if not traces:
         raise TraceNotFound(f"No trace for conversation {conversation_id}. Is tracing on?")
     return traces
+
+
+def require_mlflow(tracking_uri: str) -> None:
+    """Fail fast with a clear message: MLflow's own client retries for minutes."""
+    try:
+        httpx.get(f"{tracking_uri.rstrip('/')}/health", timeout=3).raise_for_status()
+    except httpx.HTTPError as error:
+        raise SystemExit(f"MLflow at {tracking_uri} is not reachable ({error}). Run: make up") from error

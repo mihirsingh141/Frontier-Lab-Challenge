@@ -1,6 +1,6 @@
 """Reads what the evaluation needs out of the MLflow trace of one review turn.
 
-Shape of a turn's trace (LangChain autolog, checked on a real trace on 2026-12-11):
+Shape of a turn's trace (LangChain autolog, checked on a real trace on 2026-12-10):
 - The root span's outputs are the review graph's final state: answer, reply, verified and
   rejected findings, sources, and the evidence (record_id -> tool text) the verifier used.
 - Every tool call is a TOOL span named after the tool. A hand-off is the `task` tool, with
@@ -52,7 +52,8 @@ class TurnTrace:
     reply: str
     answer: str
     verified: list[Finding]
-    rejected: list[Rejection]
+    rejected: list[Rejection]  # dropped after the last verifier pass
+    attempts: int  # orchestrator passes: 2 means the verifier sent claims back once
     sources: list[dict]
     evidence: dict[str, str]
     handoffs: list[Handoff]
@@ -112,6 +113,7 @@ def read_turn(trace: Trace) -> TurnTrace:
         answer=state.get("answer", ""),
         verified=[Finding.model_validate(f) for f in state.get("verified", [])],
         rejected=[Rejection.model_validate(r) for r in state.get("rejected", [])],
+        attempts=state.get("attempts", 0),
         sources=state.get("sources", []),
         evidence=state.get("evidence", {}),
         handoffs=handoffs,

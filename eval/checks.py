@@ -1,0 +1,107 @@
+"""Code checks: cheap and certain. Each takes a case and the turn read from its trace and
+returns one CheckResult. Only the checks a case asks for are run."""
+
+import re
+from dataclasses import dataclass
+
+from eval.cases import Case
+from eval.trace_reader import TurnTrace
+
+# A number standing alone: "$1,234.5", "10.5%", "239". Digits inside IDs such as
+# 36C24223C0053 are skipped by requiring no letter or digit right before or after.
+NUMBER = re.compile(r"(?<![\w.])\$?(\d[\d,]*(?:\.\d+)?)(?![\w])")
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    name: str
+    passed: bool
+    detail: str
+    source: str = "code"  # "code" or "judge"
+
+
+def run_code_checks(case: Case, turn: TurnTrace) -> list[CheckResult]:
+    if not turn.complete:
+        return [CheckResult("completed", False, "the turn failed or was stopped: nothing to score")]
+    results = [CheckResult("completed", True, f"{turn.seconds:.0f}s")]
+    if case.expect_decline is not None:
+        results.append(check_decline(case.expect_decline, turn))
+    if case.analysts:
+        results.append(check_analysts(case, turn))
+    if case.facts:
+        results.append(check_facts(case, turn))
+    if case.cited_kinds:
+        results.append(check_cited_kinds(case, turn))
+    if case.record_id_contains:
+        results.append(check_record_ids(case, turn))
+    if case.max_rejected is not None:
+        results.append(check_rejected(case.max_rejected, turn))
+    return results
+
+
+def check_decline(expected: bool, turn: TurnTrace) -> CheckResult:
+    # A decline has a recognizable shape: no hand-offs, no findings, no sources
+    declined = not turn.handoffs and not turn.verified and not turn.sources
+    shape = f"{len(turn.handoffs)} hand-offs, {len(turn.verified)} findings"
+    if expected:
+        return CheckResult("declined", declined, shape)
+    return CheckResult("answered", bool(turn.verified), shape)
+
+
+def check_analysts(case: Case, turn: TurnTrace) -> CheckResult:
+    called = set(turn.analysts)
+    missing = [a for a in case.analysts.required if a not in called]
+    extra = [a for a in case.analysts.forbidden if a in called]
+    problems = []
+    if missing:
+        problems.append(f"missing {', '.join(missing)}")
+    if extra:
+        problems.append(f"unneeded {', '.join(extra)}")
+    return CheckResult("analysts", not problems, "; ".join(problems) or f"called {', '.join(turn.analysts)}")
+
+
+def check_facts(case: Case, turn: TurnTrace) -> CheckResult:
+    # Only verified findings count: a fact in a rejected claim or the reply was not shown as checked
+    text = " ".join(finding.claim for finding in turn.verified)
+    numbers = numbers_in(text)
+    missed = []
+    for fact in case.facts:
+        if fact.number is not None:
+            found = any(abs(n - fact.number) <= fact.tolerance for n in numbers)
+        else:
+            found = any(phrase.lower() in text.lower() for phrase in fact.any_of)
+        if not found:
+            missed.append(fact.name)
+    found_count = len(case.facts) - len(missed)
+    detail = f"{found_count}/{len(case.facts)}" + (f"; missing: {', '.join(missed)}" if missed else "")
+    return CheckResult("facts", not missed, detail)
+
+
+def check_cited_kinds(case: Case, turn: TurnTrace) -> CheckResult:
+    cited = turn.cited_record_ids
+    missing = [kind for kind in case.cited_kinds if not any(r.startswith(kind) for r in cited)]
+    return CheckResult(
+        "cited_kinds", not missing,
+        f"no citation of kind {', '.join(missing)}" if missing else f"cited {', '.join(case.cited_kinds)}",
+    )
+
+
+def check_record_ids(case: Case, turn: TurnTrace) -> CheckResult:
+    cited = turn.cited_record_ids
+    missing = [part for part in case.record_id_contains if not any(part in r for r in cited)]
+    return CheckResult(
+        "record_ids", not missing,
+        f"no cited record contains {', '.join(missing)}" if missing else "all present",
+    )
+
+
+def check_rejected(limit: int, turn: TurnTrace) -> CheckResult:
+    # rejected is what was finally dropped; a retry that fixed every claim leaves it empty,
+    # so the retry count is reported alongside
+    retries = max(turn.attempts - 1, 0)
+    detail = f"{len(turn.rejected)} dropped (limit {limit}), {retries} verifier retr{'y' if retries == 1 else 'ies'}"
+    return CheckResult("rejected", len(turn.rejected) <= limit, detail)
+
+
+def numbers_in(text: str) -> list[float]:
+    return [float(match.replace(",", "")) for match in NUMBER.findall(text)]

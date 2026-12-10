@@ -2,7 +2,7 @@
 
 The fixture is the turn "How much competition did contract 36C24223C0053 get compared with
 similar awards, and which FAR section lists the exceptions to full and open competition?"
-run on gpt-6-luna on 2026-12-11. If LangChain or MLflow change the trace layout, re-record
+run on gpt-6-luna on 2026-12-10. If LangChain or MLflow change the trace layout, re-record
 it and these tests show what moved.
 """
 

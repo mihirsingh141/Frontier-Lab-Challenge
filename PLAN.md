@@ -1,6 +1,6 @@
 # Contract Review Assistant: Problem and Plan
 
-*Frontier Labs Build Challenge. Updated 2026-12-11. Due 2026-12-15, target 2026-12-14.*
+*Frontier Labs Build Challenge. Updated 2026-12-10. Due 2026-12-15, target 2026-12-14.*
 
 ## Problem
 
@@ -12,15 +12,15 @@ This assistant answers questions about VA construction contracts and assembles c
 - **Expected impact:** less time gathering evidence, more consistent reviews. To measure: time one review by hand and compare.
 - **Scope:** VA construction contracts (NAICS 236220). Later, if time permits: other VA contract types, then grants and loans.
 
-## Where things stand (2026-12-11)
+## Where things stand (2026-12-10)
 
 **Working end to end:** a chat UI where every answer is built from cited records, from three sources, with live progress, conversation history, a model picker and tracing.
 
 **Left for the brief:**
 
-1. **Evaluation set: not started, the biggest gap.** About 20 golden cases with a scorer; report pass rate honestly; ideally compare models and a single-agent baseline.
+1. **Evaluation set: framework built, cases to write.** `eval/run.py` runs cases, scores each turn from its MLflow trace (code checks + LLM judge) and writes results; 1 of about 20 cases written.
 2. **Verifier agent:** a model that judges each finding and the reply against the cited records (binary pass/fail). Only the citation check runs today.
-3. **Scope rule:** built 2026-12-11 (prompt only); to be measured in the evaluation.
+3. **Scope rule:** built 2026-12-10 (prompt only); to be measured in the evaluation.
 4. **Token budget per turn:** not built (a step limit and per-call token caps are).
 5. **README and demo:** demo path of 2–3 questions, warm caches, recorded backup, architecture diagram updated.
 
@@ -156,12 +156,12 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 | Area | Status |
 |---|---|
 | Read-only tools, read-only database role, input validation (question length, IDs, model from a list) | Built |
-| Citation verification (cited records were really returned) | Built. Figure check removed 2026-12-11; verifier agent next |
+| Citation verification (cited records were really returned) | Built. Figure check removed 2026-12-10; verifier agent next |
 | Off-topic requests declined | Built: scope rule in the orchestrator prompt (7 of 8 live checks as intended; a DoD question got the generic decline instead of naming the VA-only data) |
 | Step limit (40 per agent run), per-request timeouts, retries with backoff and jitter, stale cache when an API is down | Built |
 | Queue cap per conversation, Stop, turns that survive a closed tab | Built |
 | Token limit per turn | Not built |
-| About 20 golden cases (figures, citations, hand-offs, refusals, planted injection); compare models | In progress: case format and 1 case (`eval/cases.yaml`), trace reader built; scorers, runner and remaining cases next |
+| About 20 golden cases (figures, citations, hand-offs, refusals, planted injection); compare models | Framework built and run end to end (1 case, passed on gpt-6-luna, judged by Sonnet); remaining cases next |
 | Trace of every agent step, tool call, latency and token count (MLflow) | Built |
 | Live progress in the UI (hand-offs, tool calls, verifier) | Built |
 
@@ -170,11 +170,11 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 | Date | Goal | Status |
 |---|---|---|
 | Dec 8 | Scaffold, agents, ingestion | Done |
-| Dec 9 | MCP server, spending analyst, verifier end to end | Done |
-| Dec 10 | Rules and document analysts, tracing, conversations, sources | Done |
-| Dec 11 | Live progress, queue and Stop, model picker, verifier cut back | Done |
-| Dec 12 | Verifier agent, scope rule, evaluation set | Next |
-| Dec 13 | Evaluation results, token budget, README, demo path, recorded backup | |
+| Dec 9 | MCP server, all three analysts, verifier, tracing, conversations, sources | Done |
+| Dec 10 | Live progress, queue and Stop, model picker, verifier cut back, remaining skills, scope rule, evaluation framework (trace reader, checks, judge, runner) | Done |
+| Dec 11 | Remaining evaluation cases and first results on two models; verifier agent | Next |
+| Dec 12 | Evaluation results after the verifier agent, token budget | |
+| Dec 13 | README, demo path, recorded backup | |
 | Dec 14 | Dry run and deep-dive practice; notify Aditi | |
 
 **If time runs short:** keep the evaluation and demo path; drop the token budget, then the verifier agent (the citation check stays).

@@ -1,0 +1,137 @@
+"""Runs the evaluation cases through the review service and scores each turn from its MLflow
+trace. Needs Postgres, OpenSearch and MLflow running (make up), not the API.
+
+  uv run python -m eval.run --model openai/gpt-6-luna                 every case
+  uv run python -m eval.run --model openai/gpt-6-luna --case competition-and-rule
+  uv run python -m eval.run --rescore <run name>                      score stored traces again
+  add --no-judge to run the code checks only
+
+Each case gets a new conversation, kept in memory: evaluation turns never appear in the
+chat UI. Scores are written onto each trace and to eval/results/<run name>.md and .jsonl.
+"""
+
+import argparse
+import asyncio
+from datetime import datetime
+from uuid import uuid4
+
+import mlflow
+
+from eval.cases import Case, load_cases
+from eval.checks import CheckResult, run_code_checks
+from eval.judge import Judge, LlmJudge, run_judge_checks
+from eval.report import log_scores, to_row, write_results
+from eval.trace_reader import TurnTrace, read_turn
+from eval.trace_store import TraceNotFound, connect, find_turn_traces, require_mlflow
+from src.agents.mcp_tools import McpToolbox
+from src.config import load_app_config, settings
+from src.review_service import build_review_service
+from src.utils.checkpointer.memory_checkpointer import build_memory_saver
+from src.utils.llm_provider.base import create_chat_model
+from src.utils.tracing import create_tracer
+
+DEFAULT_JUDGE = "anthropic/claude-sonnet-5-5"
+TAG_RUN, TAG_CASE, TAG_MODEL = "eval.run", "eval.case", "eval.model"
+
+
+async def run(cases: list[Case], model: str, judge: Judge | None, judge_name: str | None,
+              run_name: str, experiment_id: str) -> list[dict]:
+    config = load_app_config()
+    tracer = create_tracer(settings, config)
+    tracer.start()  # before the agents are built, so autologging sees every call
+    rows = []
+    async with McpToolbox() as toolbox:
+        service = build_review_service(build_memory_saver(), toolbox.tools, None, tracer, model)
+        for number, case in enumerate(cases, 1):
+            print(f"[{number}/{len(cases)}] {case.id}", flush=True)
+            conversation_id, error = str(uuid4()), None
+            try:
+                await service.review(case.question, conversation_id)
+            except Exception as failure:  # scored as a failed case; the trace may still say why
+                error = f"{type(failure).__name__}: {failure}"
+            try:
+                trace = find_turn_traces(experiment_id, conversation_id)[-1]
+            except TraceNotFound as missing:
+                rows.append(to_row(case, None, [], error or str(missing)))
+                continue
+            for key, value in ((TAG_RUN, run_name), (TAG_CASE, case.id), (TAG_MODEL, model)):
+                mlflow.set_trace_tag(trace.info.trace_id, key, value)
+            rows.append(await score(case, read_turn(trace), judge, judge_name, error))
+            print(f"    {'pass' if rows[-1]['passed'] else 'FAIL'}", flush=True)
+    return rows
+
+
+async def rescore(run_name: str, judge: Judge | None, judge_name: str | None,
+                  experiment_id: str) -> tuple[str, list[dict]]:
+    """Scores the traces of an earlier run again, without running the agent: for a changed
+    check, fact or judge prompt."""
+    traces = mlflow.search_traces(
+        locations=[experiment_id], filter_string=f"tags.`{TAG_RUN}` = '{run_name}'",
+        order_by=["timestamp_ms ASC"], return_type="list",
+    )
+    if not traces:
+        raise SystemExit(f"No traces tagged {TAG_RUN}={run_name}")
+    cases = {case.id: case for case in load_cases()}
+    rows = []
+    for trace in traces:
+        case = cases.get(trace.info.tags.get(TAG_CASE))
+        if case is None:  # removed from cases.yaml since
+            continue
+        rows.append(await score(case, read_turn(trace), judge, judge_name, None))
+    return traces[0].info.tags.get(TAG_MODEL, "?"), rows
+
+
+async def score(case: Case, turn: TurnTrace, judge: Judge | None, judge_name: str | None,
+                error: str | None) -> dict:
+    results: list[CheckResult] = run_code_checks(case, turn)
+    if judge and case.judge:
+        mlflow.tracing.disable()  # the judge's own model calls would clutter the experiment
+        try:
+            results += await run_judge_checks(case.judge, turn, judge)
+        finally:
+            mlflow.tracing.enable()
+    log_scores(turn.trace_id, results, judge_name)
+    return to_row(case, turn, results, error)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--model", help="provider/model from config.models, e.g. openai/gpt-6-luna")
+    mode.add_argument("--rescore", metavar="RUN", help="score the traces of an earlier run again")
+    parser.add_argument("--case", action="append", help="run only this case id (repeatable)")
+    parser.add_argument("--judge", default=DEFAULT_JUDGE, help=f"provider/model (default {DEFAULT_JUDGE})")
+    parser.add_argument("--no-judge", action="store_true", help="code checks only")
+    args = parser.parse_args()
+
+    config = load_app_config()
+    if config.tracing.backend != "mlflow":
+        raise SystemExit("Evaluation scores traces: set tracing.backend to mlflow in config.yaml")
+    uri = settings.mlflow_tracking_uri or config.tracing.tracking_uri
+    require_mlflow(uri)
+    experiment_id = connect(uri, config.tracing.experiment)
+
+    judge_name = None if args.no_judge else args.judge
+    judge = None
+    if judge_name:
+        provider, name = judge_name.split("/", 1)
+        judge = LlmJudge(create_chat_model(provider, name, settings))
+
+    if args.rescore:
+        run_name = f"{args.rescore}-rescored"
+        model, rows = asyncio.run(rescore(args.rescore, judge, judge_name, experiment_id))
+    else:
+        if args.model not in config.models.all():
+            raise SystemExit(f"Unknown model. Choose from: {', '.join(config.models.all())}")
+        model = args.model
+        run_name = f"{datetime.now():%Y-%m-%d-%H%M}-{model.replace('/', '-')}"
+        rows = asyncio.run(run(load_cases(only=args.case), model, judge, judge_name, run_name, experiment_id))
+
+    header = {"Model": model, "Judge": judge_name or "none (code checks only)",
+              "Run": run_name, "MLflow filter": f"tags.`{TAG_RUN}` = '{args.rescore or run_name}'"}
+    summary = write_results(run_name, header, rows)
+    print(summary.read_text())
+
+
+if __name__ == "__main__":
+    main()

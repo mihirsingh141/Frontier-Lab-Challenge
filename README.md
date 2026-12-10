@@ -92,3 +92,15 @@ Database test (needs the above running):
 ```bash
 TEST_POSTGRES=1 uv run pytest tests/test_checkpointer.py
 ```
+
+## Evaluate
+
+Cases live in `eval/cases.yaml`; expected values come from SQL on the baseline, not from model answers. The runner calls the review service directly (Postgres, OpenSearch and MLflow must be up, not the API), then scores each turn from its MLflow trace: code checks (facts, analysts called, citation kinds, rule date, decline shape) and an LLM judge (each finding against its cited records; no accusations; declines). Scores are written onto each trace in MLflow and to `eval/results/<run>.md`.
+
+```bash
+uv run python -m eval.run --model openai/gpt-6-luna
+uv run python -m eval.run --model openai/gpt-6-luna --case competition-and-rule
+uv run python -m eval.run --rescore <run name>     # score stored traces again, no agent calls
+```
+
+The judge defaults to `anthropic/claude-sonnet-5-5` (`--judge` to change, `--no-judge` for code checks only).
