@@ -79,6 +79,7 @@ documents:
   source: folder  # folder = index files already in `folder`; sam_api = download them there first
   folder: data/documents  # one subfolder per solicitation number, for example data/documents/36C10D23R0006
   max_awards: 5  # how many awards (distinct solicitations) to read from the database
+  solicitations: []  # pick specific ones, e.g. [36C10D23R0006]; empty = the first max_awards
   max_file_mb: 25  # larger files are skipped
   min_chars_per_page: 40  # less text than this on a PDF page means a scan or drawing
   classifier: decisions  # decisions = OpenAI Decisions API (falls back to rules); rules = file-name rules only

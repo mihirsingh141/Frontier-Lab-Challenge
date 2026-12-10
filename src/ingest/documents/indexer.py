@@ -46,7 +46,7 @@ class DocumentIndexer:
 
     def run(self) -> IndexReport:
         report = IndexReport()
-        awards = self._awards.solicitations(self._options.max_awards)  # the limit lives here
+        awards = self._awards.solicitations(self._options.max_awards, self._options.solicitations or None)
         report.awards_read = len(awards)
         self._index.replace_all(self._chunks(awards, report))
         report.chunks = self._index.count()

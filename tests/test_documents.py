@@ -102,9 +102,10 @@ class FakeAwards(SolicitationRepository):
     def __init__(self, solicitations):
         self.solicitations_list, self.limit = solicitations, None
 
-    def solicitations(self, limit):
-        self.limit = limit
-        return self.solicitations_list[:limit]
+    def solicitations(self, limit, only=None):
+        self.limit, self.only = limit, only
+        chosen = [s for s in self.solicitations_list if not only or s.solicitation_number in only]
+        return chosen[:limit]
 
 
 class FakeSource:
@@ -382,3 +383,9 @@ def test_indexer_sends_a_picture_for_a_scanned_pdf_but_not_for_a_readable_one():
     DocumentIndexer(FakeAwards([award("S1")]), FakeSource(packages), classifier, chunker_of(1500),
                     FakeEmbedder(), RecordingIndex(), DocumentsConfig()).run()
     assert sorted(seen) == [("scan.pdf", False, True), ("spec.pdf", True, False)]
+
+
+def test_indexer_can_be_told_which_solicitations_to_read():
+    packages = {"S1": {"a.docx": word_file("one " * 20)}, "S2": {"b.docx": word_file("two " * 20)}}
+    report, index, awards = run_indexer(packages, solicitations=["S2"])
+    assert awards.only == ["S2"] and {c.solicitation_number for c in index.chunks} == {"S2"}

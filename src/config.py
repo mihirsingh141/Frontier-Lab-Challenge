@@ -116,6 +116,8 @@ class DocumentsConfig(BaseModel):
     folder: str = "data/documents"  # one subfolder per solicitation number
     # How many awards (distinct solicitations) to read from the database. Keeps a run small.
     max_awards: PositiveInt = 5
+    # Index these solicitations only (still capped by max_awards); empty means the first ones found
+    solicitations: list[str] = []
     max_file_mb: PositiveFloat = 25  # larger files are skipped
     # A PDF page with less text than this is treated as an image (a scan or a drawing)
     min_chars_per_page: PositiveInt = 40

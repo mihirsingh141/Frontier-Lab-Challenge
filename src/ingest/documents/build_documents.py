@@ -1,6 +1,6 @@
 """`make index-documents`: build the document index for the first few awards (see documents.max_awards).
 
-Flags override config.yaml for one run: --max-awards 3 --source sam_api
+Flags override config.yaml for one run: --max-awards 3 --source sam_api --solicitations A,B
 """
 
 import argparse
@@ -27,9 +27,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--max-awards", type=int, help="how many awards to read from the database")
     parser.add_argument("--source", help="where files come from: folder or sam_api")
+    parser.add_argument("--solicitations", help="comma-separated solicitation numbers to index")
     args = parser.parse_args()
     config = load_app_config()
-    overrides = {k: v for k, v in (("max_awards", args.max_awards), ("source", args.source)) if v is not None}
+    chosen = [s.strip() for s in args.solicitations.split(",") if s.strip()] if args.solicitations else None
+    overrides = {
+        k: v for k, v in (("max_awards", args.max_awards), ("source", args.source), ("solicitations", chosen)) if v is not None
+    }
     # Re-validated, so a bad value fails the same way it would in config.yaml
     config = config.model_validate({**config.model_dump(), "documents": {**config.documents.model_dump(), **overrides}})
     options = config.documents

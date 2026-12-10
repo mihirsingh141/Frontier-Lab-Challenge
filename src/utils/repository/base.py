@@ -87,9 +87,9 @@ class SolicitationRepository(ABC):
     """Which solicitations the loaded awards came from."""
 
     @abstractmethod
-    def solicitations(self, limit: int) -> list[AwardSolicitation]:
-        """Up to `limit` awards with different solicitation numbers, from the newest successful run.
-        Same order every time, so repeated runs pick the same awards."""
+    def solicitations(self, limit: int, only: list[str] | None = None) -> list[AwardSolicitation]:
+        """Up to `limit` awards with different solicitation numbers, from the newest successful run,
+        limited to `only` when given. Same order every time, so repeated runs pick the same awards."""
 
 
 class DatabaseBackend(ABC):
