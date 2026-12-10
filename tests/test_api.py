@@ -1,4 +1,5 @@
 import asyncio
+import json
 from uuid import uuid4
 
 import pytest
@@ -6,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.dependencies import get_conversation_store, get_review_service
 from app.main import app
+from src.agents.progress import ProgressStep
 from src.config import load_app_config
 from src.errors import ConfigError
 from src.models import Citation, Finding, ReviewResult
@@ -15,7 +17,9 @@ client = TestClient(app)
 
 
 class FakeService:
-    async def review(self, question: str, conversation_id: str) -> ReviewResult:
+    async def review(self, question: str, conversation_id: str, on_step=None) -> ReviewResult:
+        if on_step:
+            on_step(ProgressStep(kind="delegate", agent="Orchestrator", text="→ Spending analyst: look", at=0.1))
         return ReviewResult(answer=f"answer to {question}", findings=[], rejected=[])
 
 
@@ -102,3 +106,24 @@ def test_unknown_or_malformed_conversation_ids(store):
     assert client.get(f"/conversations/{uuid4()}").status_code == 404
     assert client.get("/conversations/not-a-uuid").status_code == 422
     assert client.get("/conversations?limit=0").status_code == 422
+
+
+def test_stream_sends_steps_then_the_result():
+    with client.stream("POST", "/reviews/stream", json={"question": "hello"}) as response:
+        assert response.status_code == 200
+        lines = [json.loads(line) for line in response.iter_lines() if line]
+    assert [line["type"] for line in lines] == ["step", "result"]
+    assert lines[0]["agent"] == "Orchestrator"
+    assert lines[1]["answer"] == "answer to hello" and lines[1]["conversation_id"]
+
+
+def test_stream_reports_a_failed_turn_without_details():
+    class Broken:
+        async def review(self, question, conversation_id, on_step=None):
+            raise RuntimeError("secret internals")
+
+    app.dependency_overrides[get_review_service] = Broken
+    with client.stream("POST", "/reviews/stream", json={"question": "hello"}) as response:
+        lines = [json.loads(line) for line in response.iter_lines() if line]
+    assert lines == [{"type": "error", "detail": "The review failed. See the API log."}]
+    assert client.post("/reviews", json={"question": "hello"}).status_code == 502

@@ -5,7 +5,7 @@ It does not detect fraud or make decisions. See [PLAN.md](PLAN.md).
 
 **Status:** agent scaffold. There are no data tools yet, so reviews return "No supported findings."
 
-`POST /reviews` is one chat turn. Send back the returned `conversation_id` to continue.
+`POST /reviews` is one chat turn. Send back the returned `conversation_id` to continue. `POST /reviews/stream` is the same turn, sent as JSON lines: one per step (the orchestrator handing work to an analyst, each tool call, the verifier), then the result. The UI uses it to show progress live. A turn runs as its own task, so it finishes and is saved even if the caller disconnects; a second question to a conversation that is still answering gets HTTP 409.
 `GET /conversations` lists past conversations (newest first) and `GET /conversations/{id}` returns one's turns; the UI shows them in its sidebar, and clicking one continues it.
 Chat history is kept in Postgres (`checkpointer: postgres` in `config/config.yaml`), so it survives restarts; set `checkpointer: memory` for throwaway runs.
 

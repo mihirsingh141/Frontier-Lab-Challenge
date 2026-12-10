@@ -2,6 +2,7 @@ from functools import lru_cache
 
 from fastapi import Request
 
+from app.turn_runner import TurnRunner
 from src.config import load_app_config, settings
 from src.ingest.awards.service import IngestService
 from src.ingest.awards.wiring import build_ingest_service
@@ -18,6 +19,14 @@ def get_review_service(request: Request) -> ReviewService:
             state.checkpointer, state.tools, state.conversations, state.tracer
         )
     return state.review_service
+
+
+def get_turn_runner(request: Request) -> TurnRunner:
+    # One for the app: it knows which conversations have a turn running
+    state = request.app.state
+    if not hasattr(state, "turn_runner"):
+        state.turn_runner = TurnRunner()
+    return state.turn_runner
 
 
 def get_conversation_store(request: Request) -> ConversationStore:

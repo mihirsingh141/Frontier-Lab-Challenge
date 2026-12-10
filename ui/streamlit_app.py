@@ -1,5 +1,6 @@
 """Demo chat frontend. Talks to the API over HTTP only, never imports src/."""
 
+import json
 import os
 import re
 import time
@@ -130,6 +131,11 @@ def show(message: dict) -> None:
             st.text(message["text"])
         else:
             st.markdown(safe_markdown(message["text"]))
+        if message.get("steps"):
+            # Kept for this browser session only; the full trace is in MLflow
+            with st.expander(f"How this was answered ({len(message['steps'])} steps)"):
+                for step in message["steps"]:
+                    st.markdown(step_line(step))
         if message.get("sources"):
             with st.expander(f"Sources ({len(message['sources'])})"):
                 for source in message["sources"]:
@@ -149,31 +155,66 @@ def sources_of(body: dict) -> list[dict]:
     ]
 
 
+class ReviewFailed(Exception):
+    """A message to show the user in place of an answer."""
+
+
+def step_line(step: dict) -> str:
+    """One progress line. Its text comes from the agents and tools, so it is shown plain."""
+    return f"`{step['at']:5.1f}s` **{plain(step['agent'])}** {plain(step['text'])}"
+
+
+def stream_review(payload: dict, status, steps: list[dict]) -> dict:
+    """Show each step as it arrives; return the final result."""
+    # Steps can be far apart (a long model call), so only the wait between lines is capped
+    timeout = httpx.Timeout(10, read=300)
+    with httpx.stream("POST", f"{API_URL}/reviews/stream", json=payload, timeout=timeout) as response:
+        if response.is_error:
+            response.read()
+            # 409, 502 and 503 carry a message written for the user
+            known = response.status_code in (409, 502, 503)
+            raise ReviewFailed(f"HTTP {response.status_code}: " + (response.json()["detail"] if known else "Request rejected."))
+        for line in response.iter_lines():
+            if not line:
+                continue
+            event = json.loads(line)
+            if event["type"] == "step":
+                steps.append(event)
+                # Label left alone while running: changing it collapses the box in the browser
+                status.markdown(step_line(event))
+            elif event["type"] == "result":
+                return event
+            else:
+                raise ReviewFailed(event["detail"])
+    raise ReviewFailed("The API stopped before the answer was ready. See the API log.")
+
+
 def ask(question: str) -> dict | None:
     """Return the assistant message, or None after showing an error."""
     payload = {"question": question, "conversation_id": st.session_state.conversation_id}
-    started = time.time()
-    try:
-        with st.spinner("Thinking..."):
-            # Agent runs can take minutes, so allow a long timeout
-            response = httpx.post(f"{API_URL}/reviews", json=payload, timeout=300)
-            response.raise_for_status()
-    except httpx.HTTPStatusError as error:
-        code = error.response.status_code
-        # 502 and 503 carry a message written for the user
-        detail = error.response.json()["detail"] if code in (502, 503) else "Request rejected."
-        st.error(f"HTTP {code}: {detail}")
-        return None
-    except httpx.HTTPError:
-        st.error(f"Could not reach the API at {API_URL}. Is it running? (make api)")
-        return None
-    body = response.json()
+    started, steps = time.time(), []
+    with st.chat_message("assistant"):
+        # The hand-offs and tool calls, live, so a long answer shows where it has got to
+        status = st.status("Working…", expanded=True)
+        try:
+            body = stream_review(payload, status, steps)
+        except ReviewFailed as error:
+            status.update(label="Stopped", state="error", expanded=False)
+            st.error(str(error))
+            return None
+        except httpx.HTTPError:
+            status.update(label="Stopped", state="error", expanded=False)
+            st.error(f"Could not reach the API at {API_URL}. Is it running? (make api)")
+            return None
+        status.update(label=f"Done in {time.time() - started:.0f}s", state="complete", expanded=False)
     st.session_state.conversation_id = body["conversation_id"]
     note = f"{time.time() - started:.0f}s"
     if body["rejected_count"]:
         note += f" · {body['rejected_count']} claim(s) failed verification and were left out"
-    return {"role": "assistant", "text": body["answer"], "sources": sources_of(body), "note": note}
-
+    return {
+        "role": "assistant", "text": body["answer"], "sources": sources_of(body),
+        "note": note, "steps": steps,
+    }
 
 sidebar()
 for message in st.session_state.history:
