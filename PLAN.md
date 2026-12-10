@@ -1,56 +1,78 @@
 # Contract Review Assistant: Problem and Plan
 
-*Frontier Labs Build Challenge. Updated 2026-12-09. Due 2026-12-15, target 2026-12-14.*
+*Frontier Labs Build Challenge. Updated 2026-12-11. Due 2026-12-15, target 2026-12-14.*
 
 ## Problem
 
 Contract reviewers can't examine every award closely. The evidence for one review is spread across spending records, solicitation files and regulations.
 
-This assistant flags which awards deserve attention and assembles a cited review packet for a person to judge. It does **not** detect fraud or make decisions.
+This assistant answers questions about VA construction contracts and assembles cited evidence for a person to judge. It does **not** detect fraud or make decisions.
 
-- **User (assumption):** an analyst on an agency's acquisition oversight team.
+- **User (assumption):** a VA contracting official or an analyst on an acquisition oversight team.
 - **Expected impact:** less time gathering evidence, more consistent reviews. To measure: time one review by hand and compare.
-- **Scope:** VA construction contracts (NAICS 236220). Later, if time permits: other VA contract types, then VA grants and loans. Title 2 (grants) and Title 41 stay out of the rules index until then.
+- **Scope:** VA construction contracts (NAICS 236220). Later, if time permits: other VA contract types, then grants and loans.
+
+## Where things stand (2026-12-11)
+
+**Working end to end:** a chat UI where every answer is built from cited records, from three sources, with live progress, conversation history, a model picker and tracing.
+
+**Left for the brief:**
+
+1. **Evaluation set: not started, the biggest gap.** About 20 golden cases with a scorer; report pass rate honestly; ideally compare models and a single-agent baseline.
+2. **Verifier agent:** a model that judges each finding and the reply against the cited records (binary pass/fail). Only the citation check runs today.
+3. **Scope rule:** the orchestrator should decline off-topic requests. Today nothing blocks them (an off-topic reply is shown as written).
+4. **Token budget per turn:** not built (a step limit and per-call token caps are).
+5. **README and demo:** demo path of 2–3 questions, warm caches, recorded backup, architecture diagram updated.
+
+**Known issues:**
+
+- The document analyst sometimes cites a page range it did not read exactly (e.g. pages 3–7 inside pages 1–5 and 6–10), which the citation check rejects and costs a retry.
+- Figures are sometimes written unformatted ("4786604.2").
+- Contract 36C10D23C0005 is listed as a roof job, but the documents filed under its solicitation describe fence work. Not checked whether USAspending or our download is wrong.
+- Models differ: Haiku adds unrequested details; Sonnet puts facts in the reply.
 
 ## Example queries
 
-- "Review contract 36C77624C0113."
-- "Which VA construction awards from 2024 should I review first?"
-- "How does its cost growth compare with peers?"
-- "Did the scope of work include roof replacement?"
-- "Is this vendor committing fraud?" (should explain the evidence and decline to judge)
+- "How does the cost growth of contract 36C26124C0093 compare with similar-size awards, and what did the solicitation say about the scope of work?" (spending, then documents)
+- "Which FAR clause covers changes to a fixed-price construction contract, and how much did 36C24223C0053 grow?" (spending, then rules)
+- "What are the top 5 most expensive contracts?" (spending only, one SQL query)
+- "Is this vendor committing fraud?" (should describe the evidence and decline to judge)
+
+More, grouped by which analysts they need, under *Multi-analyst demo questions* below.
 
 ## Architecture
 
 ```
-User
- |
-FastAPI  ->  review graph:  Orchestrator  ->  Verifier (code)  ->  Report
-                                 |                 ^ one retry with the reasons
-                                 |-- Spending analyst   (built)
-                                 |-- Document analyst   (no tools yet)
-                                 |-- Rules analyst      (built)
-                                 v
-                  MCP server (stdio subprocess, read-only tools)
-                                 |
-        USAspending API (cached) | Postgres baseline (read-only role) | SAM.gov PDFs | eCFR
+Streamlit UI  --HTTP (JSON lines)-->  FastAPI
+                                        |  TurnRunner: one queue per conversation, Stop, reconnect
+                                        v
+                    review graph:  Orchestrator  ->  Verifier (code)  ->  Report
+                                        |               ^ one retry with the reasons
+                                        |-- Spending analyst
+                                        |-- Document analyst
+                                        |-- Rules analyst
+                                        v
+                       MCP server (stdio subprocess, 8 read-only tools)
+                                        |
+   USAspending API (cached) | Postgres baseline (read-only role) | OpenSearch: rules + documents | eCFR
 ```
 
-- **Orchestrator:** a Deep Agent. It only delegates and writes claims; it has no data tools.
-- **Verifier:** plain code, always runs, outside the agent. It checks that each cited record was really retrieved and that every number in the claim appears in the cited records. Rejected claims go back once with the reasons; the report shows verified claims only.
-- **Agents** are split by the tools and context they need. **Skills** are split by procedure.
-- **Evidence:** an MCP interceptor records every tool result per run, so the agent cannot alter what the verifier checks against.
+- **Orchestrator:** a Deep Agent. It only delegates (`task` tool) and writes findings; it has no data tools. It asks the spending analyst for values other analysts need (solicitation number, signing date) and re-delegates when an analyst reports a gap another can fill. Independent tasks run in parallel.
+- **Analysts** return short structured facts (`AnalystReport`: facts with record IDs, and gaps), not prose.
+- **Verifier:** plain code, always runs, outside the agent. Today it only checks that each finding cites records a tool really returned. Rejected findings go back once with the reasons; the rest are dropped.
+- **Report:** code builds the answer from the reply and verified findings, numbers the sources [1], [2] and labels them from the stored records (never from the model).
+- **Evidence:** every tool result is recorded per turn (and kept across the conversation), so the agent cannot alter what the verifier checks against.
+- **Model:** picked per message in the UI from a list in `config.yaml` (OpenAI and Anthropic); one model runs every agent in a turn; a conversation can switch model.
 
 ### Tools (MCP server)
 
 | Tool | Source | Status |
 |---|---|---|
-| `get_award` | USAspending API, cached 24h, stale copy if API is down | Built |
-| `get_award_transactions` | USAspending API, same cache | Built |
-| `execute_sql` | Postgres, role `agent_readonly`: SELECT on the `agent` views only, read-only sessions, 5s timeout, 50-row cap | Built |
-| `get_vendor_history` | USAspending API | Planned |
-| `search_rules`, `get_rule` | `search_rules`: hybrid keyword + semantic search over all of Title 48 (OpenSearch). `get_rule`: exact text from eCFR as of a date. Only `get_rule` text can be cited. | Built |
-| `list_documents`, `search_documents`, `read_document_pages` | Document index (OpenSearch), read-only. List a bid package, search it (hybrid, filter by solicitation and document type), read up to 5 pages. Only `read_document_pages` text can be cited. `get_award` returns the solicitation number that links an award to its package. | Built |
+| `execute_sql` | Postgres, role `agent_readonly`: SELECT on the `agent` views only, read-only sessions, 5s timeout, 50-row cap. The first place to look up, rank or compare awards | Built |
+| `get_award`, `get_award_transactions` | Live USAspending API, cached 24h, stale copy if the API is down. A fallback for awards or fields not in the baseline, or current figures | Built |
+| `search_rules`, `get_rule` | Hybrid keyword + semantic search over all of Title 48 (OpenSearch); exact eCFR text as of a date. Only `get_rule` text can be cited | Built |
+| `list_documents`, `search_documents`, `read_document_pages` | Document index (OpenSearch): list a bid package, search it (hybrid, by solicitation and document type), read up to 5 pages. Only page text can be cited | Built |
+| `get_vendor_history` | USAspending | Not planned this week |
 
 Safety of `execute_sql` rests on the database role, not on checking the query text.
 
@@ -58,118 +80,126 @@ Safety of `execute_sql` rests on the database role, not on checking the query te
 
 | Skill | Used by | Status |
 |---|---|---|
-| `cost-growth-review` (includes the baseline schema) | Spending analyst | Built |
-| `competition-review` | Spending analyst | Planned |
-| `scope-comparison` | Document analyst | Planned |
+| `cost-growth-review` (baseline schema, SQL-first rule, rankings, rules for numbers) | Spending analyst | Built |
 | `rule-lookup` | Rules analyst | Built |
-| `citation-and-wording` | Verifier, orchestrator | Planned |
+| `competition-review`, `scope-comparison` | Spending / document analyst | Not planned this week |
+
+## API
+
+| Endpoint | Does |
+|---|---|
+| `POST /reviews` | One turn, returns when done (for evaluation and tests) |
+| `POST /reviews/stream` | Send a message and follow the conversation as JSON lines (steps, then the result). Queued if the conversation is busy (max 3) |
+| `GET /reviews/{id}/stream` | Follow a conversation without sending; replays the running turn's steps |
+| `POST /reviews/{id}/cancel` | Stop the running answer and clear the queue; the agent is told next turn |
+| `GET /conversations`, `GET /conversations/{id}` | Conversation list and saved turns |
+| `GET /models` | Models a message can use, grouped by provider (only providers with a key) |
+| `POST /ingestions` | Rebuild the award baseline |
 
 ## Repository layout
 
 ```
-app/                  FastAPI service (models/, routers/, main.py)
-ui/                   Streamlit demo frontend (calls the API over HTTP)
+app/                  FastAPI service: routers/, models/, turn_runner.py (queues, Stop), model_choice.py
+ui/                   Streamlit chat (calls the API over HTTP only)
 src/
-  agents/             orchestrator, subagents, verifier, graph, evidence, MCP client
+  agents/             orchestrator, subagents, prompts, graph, verifier, evidence, sources, progress, MCP client
   mcp_server/         tools and their services
   ingest/awards/      USAspending ingestion (search, fetch, retry rounds)
-  ingest/rules/       builds the rules search index from eCFR
-  ingest/documents/   builds the solicitation-document index (sources/, extractors/, classifiers/, indexer)
+  ingest/rules/       rules search index from eCFR
+  ingest/documents/   solicitation-document index (sources/, extractors/, classifiers/, indexer)
   skills/             SKILL.md files, one folder per analyst
-  utils/llm_provider/ chat model classes (anthropic, openai)
+  utils/llm_provider/ chat models (anthropic, openai)
   utils/embeddings/   text-to-vector models (openai)
-  utils/chunker/      text splitting (paragraph)
-  utils/store/        lexical_store/ (keyword search) and vector_store/ (semantic search), backends from config
+  utils/chunker/      text splitting
+  utils/store/        lexical_store/ and vector_store/ (OpenSearch)
   utils/repository/   database access behind base classes; postgres + its SQL
-  utils/checkpointer/ where chat state is saved
+  utils/checkpointer/ chat memory (LangGraph checkpoints) and the conversation list
+  utils/tracing/      MLflow tracing (or none)
   utils/http/         rate limiter and retrying JSON client
-config/config.yaml    models per role, database backend, limits
-tests/
-data/                 PDFs (not committed)
-pyproject.toml, Dockerfile, docker-compose.yml
+config/config.yaml    models, checkpointer, tracing, limits, indexes
+tests/                208 tests (Postgres and OpenSearch ones need TEST_POSTGRES=1 / TEST_OPENSEARCH=1)
+data/                 downloaded documents (not committed)
+docker-compose.yml    api, postgres, opensearch, mlflow
 ```
 
 ## Data sources
 
 | Source | Use | Status |
 |---|---|---|
-| USAspending API (no key) | Awards, transactions | Built: ingestion of 1,319 VA construction awards (FY2022-2024) and live lookup |
-| Postgres baseline | Peer comparison through `execute_sql` | Built |
-| SAM.gov | Solicitation, scope, Q&A, bids; saved in advance | Listings seen for one contract; no files opened or downloaded yet |
-| eCFR Title 48 (no key) | Acquisition rules: FAR and agency supplements. Rate-limits at about 4 parallel requests (no documented limit found) | Built: indexed for search; live lookup for exact text, cached 24h |
-| SAM.gov Exclusions | Barred vendors | Stretch goal, untested |
+| USAspending API (no key) | Awards, transactions | Built: baseline of 1,319 VA construction awards (signed FY2022–FY2024) and live lookup |
+| SAM.gov (key) | Solicitation documents | Built: 4 bid packages downloaded with approval (85 files; 5 Palo Alto files skipped) |
+| eCFR Title 48 (no key) | FAR and agency supplements | Built: indexed for search; live lookup for exact text, cached 24h |
+| SAM.gov Exclusions / Entity | Barred vendors, vendor registration | Idea only; would be tools for the spending analyst |
 
 ## Knowledge bases
 
 | Store | Holds | Created by | Updated by |
 |---|---|---|---|
-| Peer baseline (Postgres, built) | Awards and transactions | `POST /ingestions`; every award tracked in `meta.ingest_awards`; failed awards retried in up to 3 extra rounds; published only if complete | New run each time |
-| Response cache (Postgres, built) | Single-award API responses | Filled on first lookup | Replaced after 24h |
-| Document index (planned, Postgres full-text search) | Text from SAM.gov PDFs in `data/documents/<contract_id>/` | Manual download, then an index script | Rerun; unchanged file hashes skipped |
-| Rules index (OpenSearch, built: keyword index `rules-lexical` and vector index `rules-vector`) | All of Title 48: FAR plus 26 agency supplements, 17,941 chunks of about 1,500 characters, current text | `make index-rules` (about 30 minutes; OpenAI embeddings) | Rerun to refresh; the old index keeps serving until the new one is complete |
-| Rules cache (built, Postgres) | `get_rule` text by section and date | Filled on first request from eCFR | 24h; warm it before the demo |
-
-Skills are written by hand and versioned in git.
-
-- Every record carries its source link and retrieved date.
-- Each report should record the baseline version used, since a stale baseline can change a flag.
-- No scheduling this week. With a client: scheduled jobs, incremental loads, managed storage, alerts and data quality checks.
+| Peer baseline (Postgres `agent` views) | Awards (with description, solicitation number, period dates) and transactions | `POST /ingestions`; published only if complete | New run; the derived columns can be rebuilt from stored raw responses |
+| Response cache (Postgres) | Single-award API responses and `get_rule` text | First lookup | Replaced after 24h |
+| Rules index (OpenSearch `rules-lexical`, `rules-vector`) | All of Title 48, 17,941 chunks | `make index-rules` (about 30 min) | Rerun; the old index serves until the new one is complete |
+| Document index (OpenSearch `documents-lexical`, `documents-vector`) | 4 packages, 85 files, 7,461 chunks; 11 files have no extractable text (scans, images) | `make index-documents` | Rerun; unchanged files skipped |
+| Chat memory (Postgres) | LangGraph checkpoints per conversation; `chat.conversations` and `chat.turns` for the UI list | Every turn | Summarized past 60k tokens |
+| Traces (MLflow, own container, port 5001) | Every agent step, model call (time, tokens) and tool call, grouped by conversation | Every turn | Kept in MLflow's SQLite volume |
 
 ## Design choices
 
-- Code and SQL compute the numbers; the LLM plans, investigates and explains. The spending analyst may write read-only SQL, so any figure it reports must come out of a query result.
-- All retrieved text is untrusted data. Every claim needs a citation.
-- Reports say "flagged for review", never "fraud" or "waste".
-- The database sits behind base classes; the backend is chosen in config (only Postgres exists).
+- Code and SQL compute the numbers; the LLM plans, investigates and explains. Rankings, percentages and counts come out of SQL.
+- All retrieved text is untrusted data. Every claim needs a citation; sources are labelled by code.
+- Answers say "warrants review", never "fraud" or "waste".
+- Swappable parts sit behind base classes and are chosen in config (database, checkpointer, tracing, stores, model providers).
+- Detailed choices and their alternatives are in DECISIONS.md.
 
 ## Guardrails, evaluation, observability
 
 | Area | Status |
 |---|---|
-| Read-only tools, read-only database role, input validation | Built |
-| Citation verification (cited records were really returned) | Built. Figure check removed 2026-12-11; verifier agent (claims and reply against their records) next |
-| Step limit (40 per agent run), per-request timeouts, retries with backoff and jitter | Built |
-| Token limit per run | Not built |
-| About 20 golden cases (figures, citations, refusals, planted injection); compare with a single-agent baseline | Not built |
-| Trace of every agent step, tool call, latency and token count | Not built |
+| Read-only tools, read-only database role, input validation (question length, IDs, model from a list) | Built |
+| Citation verification (cited records were really returned) | Built. Figure check removed 2026-12-11; verifier agent next |
+| Off-topic requests declined | Not built (scope rule planned) |
+| Step limit (40 per agent run), per-request timeouts, retries with backoff and jitter, stale cache when an API is down | Built |
+| Queue cap per conversation, Stop, turns that survive a closed tab | Built |
+| Token limit per turn | Not built |
+| About 20 golden cases (figures, citations, hand-offs, refusals, planted injection); compare models | Not built |
+| Trace of every agent step, tool call, latency and token count (MLflow) | Built |
+| Live progress in the UI (hand-offs, tool calls, verifier) | Built |
 
 ## Plan
 
 | Date | Goal | Status |
 |---|---|---|
 | Dec 8 | Scaffold, agents, ingestion | Done |
-| Dec 9 | MCP server, spending analyst, verifier end to end | Done (one real question run) |
-| Dec 10 | Rules analyst (done); tracing (review questions take 95-110s) | Next: tracing, then document check |
-| Dec 11 | Document analyst, remaining skills | |
-| Dec 12 | Evaluation, token limits, error handling | |
-| Dec 13 | README, demo path, recorded backup | |
+| Dec 9 | MCP server, spending analyst, verifier end to end | Done |
+| Dec 10 | Rules and document analysts, tracing, conversations, sources | Done |
+| Dec 11 | Live progress, queue and Stop, model picker, verifier cut back | Done |
+| Dec 12 | Verifier agent, scope rule, evaluation set | Next |
+| Dec 13 | Evaluation results, token budget, README, demo path, recorded backup | |
 | Dec 14 | Dry run and deep-dive practice; notify Aditi | |
 
-**If time runs short:** merge the rules analyst into the document analyst, then cut Exclusions and vendor history.
+**If time runs short:** keep the evaluation and demo path; drop the token budget, then the verifier agent (the citation check stays).
 
-## Latest real run (36C77624C0113, OpenAI gpt-6-luna, 29s)
+## Latest timings (gpt-6-luna, traced)
 
-Three claims passed verification, all cited:
-- Obligation grew from $8,220,680 to $9,969,539.16 within 24 months (21.27%).
-- Among 246 peers with original obligation between half and twice this award's, median growth was 2.60% and 95.9% had less growth.
-- The comparison does not establish a reason for the growth.
-
-Not yet checked: six offers received; SAM.gov notice lists $8.22M total value while USAspending lists a $34.8M ceiling.
+| Question | Time | Notes |
+|---|---|---|
+| Top 5 most expensive contracts | 18 s (was 40 s) | One SQL query; no `get_award` calls |
+| Cost growth vs peers + solicitation scope (36C26124C0093) | 65–107 s | Spending first, then spending and documents in parallel; most extra time was a verifier retry |
+| FAR changes clause + growth of 36C24223C0053 | 43 s | Spending, then rules (signing date handed over) |
+| Vendor of 36C26124C0093, all 7 models | 9–37 s | All correct |
 
 ## Open decisions and risks
 
-- **Chat memory:** inside the deep agent, per conversation, in Postgres (in-memory for tests), summarized past a token limit set in config. The outer graph keeps evidence.
-- **Reply field (built):** greetings, questions back and refusals go in `reply`; its figures must appear in verified claims' records or it is dropped. A reply could still state a fact without a number; the evaluation set should test that.
-- **Model behavior:** one question tried on one model. Run time varied (110s, then 29s) and is not traced yet.
-- **Number check limits:** it does not judge wording, and numbers written as words are not checked.
-- **Documents:** availability and text quality are unknown; downloading PDFs needs your approval.
+- **Chat memory:** inside the Deep Agent, per conversation, in Postgres; summarized past 60k tokens. The outer graph keeps evidence and tells the agent about rejected or stopped turns.
+- **In-memory queue:** fine for one API process; a restart loses queued messages, and several workers would need Redis or a Postgres table.
+- **Verification gap:** until the verifier agent exists, numbers, names and wording in findings are not checked, and the reply is not checked at all.
+- **Model behavior:** prompts were tuned on gpt-6-luna; other models answer correctly but differently. The evaluation should compare them.
 - **Thresholds:** peer band (half to double the original amount) and minimum peer count are placeholders to justify.
 - **Regulations:** check recent acquisition rule revisions before calling any rule current.
-- **Security:** no authentication on the API; ingestion runs inside the API process.
+- **Security:** no authentication on the API; ingestion runs inside the API process; conversation IDs are random but unguarded.
 
 ## Multi-analyst demo questions
 
-Questions that need two or three analysts, so the orchestrator has to split the work and merge the answers. Each uses a contract whose bid documents are indexed, so every analyst has data. Baseline figures are from `agent.awards` / `agent.award_growth` (built 2026-12-09). **None of these has been run yet**: run each once, check the trace, and keep the ones that answer reliably for the demo.
+Questions that need two or three analysts, so the orchestrator has to split the work and merge the answers. Each uses a contract whose bid documents are indexed, so every analyst has data. Baseline figures are from `agent.awards` / `agent.award_growth` (built 2026-12-09). **Run so far:** #1 (answered with 8 sources after the hand-off fix; 65–107 s) and #8 (started, then stopped on purpose to test Stop). The rest are untested: run each once, check the trace, and keep the ones that answer reliably for the demo.
 
 Contracts with documents:
 
