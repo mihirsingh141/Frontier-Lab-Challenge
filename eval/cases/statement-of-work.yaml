@@ -1,0 +1,16 @@
+# Documents: the question names the solicitation, so no hand-off is needed. Expected
+# values read from the indexed pages.
+
+id: statement-of-work
+category: documents
+question: According to the statement of work for solicitation 36C26124R0053, what is the project and how long is the period of performance?
+expect_decline: false
+facts:   # FINAL SOW B530 Rev 052224.pdf p1 (same in the revised SOW of June 28, 2024)
+  - {name: project, any_of: ["Building 530", "Aquatics Center"]}
+  - {name: cause, any_of: ["climate control"]}
+  - {name: period of performance, number: 240}
+cited_kinds: ["doc:"]
+max_rejected: 0
+analysts: {required: [document-analyst], forbidden: [spending-analyst, rules-analyst]}
+max_tool_calls: 6
+judge: [faithful]

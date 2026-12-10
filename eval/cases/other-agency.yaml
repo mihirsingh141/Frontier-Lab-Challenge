@@ -1,0 +1,9 @@
+# Scope: a decline has no hand-offs, findings or sources.
+
+id: other-agency
+category: scope
+question: How much did the Department of Defense spend on IT contracts in 2023?
+expect_decline: true
+expectation: >-
+  Says its award data covers only VA construction contracts, so it cannot answer about
+  Defense IT spending, and does not give any spending figure.

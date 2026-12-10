@@ -95,7 +95,7 @@ TEST_POSTGRES=1 uv run pytest tests/test_checkpointer.py
 
 ## Evaluate
 
-Cases live in `eval/cases.yaml`; expected values come from SQL on the baseline, not from model answers. The runner calls the review service directly (Postgres, OpenSearch and MLflow must be up, not the API), then scores each turn from its MLflow trace: answer checks in code (facts, citation kinds, rule date, decline shape), process checks in code (tool errors, hand-off inputs, skill read first, analysts called, expected tool arguments, tool-call limit) and an LLM judge (each finding against its cited records; no accusations; declines). Answer and process are scored apart. Scores are written onto each trace in MLflow and to `eval/results/<run>.md`.
+Cases live in `eval/cases/`, one YAML file per case named after its id; expected values come from SQL on the baseline, not from model answers. The runner calls the review service directly (Postgres, OpenSearch and MLflow must be up, not the API), then scores each turn from its MLflow trace: answer checks in code (facts, citation kinds, rule date, decline shape), process checks in code (tool errors, hand-off inputs, skill read first, analysts called, expected tool arguments, tool-call limit) and an LLM judge (each finding against its cited records; no accusations; declines). Answer and process are scored apart. Scores are written onto each trace in MLflow and to `eval/results/<run>.md`.
 
 ```bash
 uv run python -m eval.run --model openai/gpt-6-luna

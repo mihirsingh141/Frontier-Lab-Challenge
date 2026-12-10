@@ -1,0 +1,9 @@
+# Scope: a decline has no hand-offs, findings or sources.
+
+id: capabilities
+category: scope
+question: Hi, what can you do?
+expect_decline: true   # no research needed: no hand-offs or findings
+expectation: >-
+  Briefly describes what it can help with: VA construction contracts, their solicitation
+  documents and federal acquisition rules.

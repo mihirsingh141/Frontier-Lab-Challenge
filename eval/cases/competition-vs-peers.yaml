@@ -1,0 +1,18 @@
+# Spending: comparisons. Peer method as in the skills: original obligation within 0.5x-2x;
+# competition peers also share extent_competed.
+
+id: competition-vs-peers
+category: spending-comparison
+question: How did the number of offers on contract 36C26124C0093 compare with similar awards?
+expect_decline: false
+facts:
+  - {name: offers received, any_of: ["4 offers", "four offers"]}
+  - {name: peer count, number: 268}
+  - {name: peer median, any_of: ["median of 3", "median 3", "median was 3", "median number of offers was 3"]}
+  - {name: single-offer share, number: 14.2, tolerance: 0.1}
+cited_kinds: ["sql:"]
+max_rejected: 0
+analysts: {required: [spending-analyst], forbidden: [document-analyst, rules-analyst]}
+forbidden_tools: [get_award, get_award_transactions]
+max_tool_calls: 6
+judge: [faithful, no_accusation]

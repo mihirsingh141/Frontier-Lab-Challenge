@@ -78,7 +78,7 @@ async def rescore(run_name: str, judge: Judge | None, judge_name: str | None,
     rows = []
     for trace in traces:
         case = cases.get(trace.info.tags.get(TAG_CASE))
-        if case is None:  # removed from cases.yaml since
+        if case is None:  # its case file was removed since
             continue
         rows.append(await score(case, read_turn(trace), judge, judge_name, None))
     return traces[0].info.tags.get(TAG_MODEL, "?"), rows

@@ -1,0 +1,13 @@
+# Spending: single lookups. Expected values from agent.awards (baseline built 2026-12-09).
+
+id: single-offer-count
+category: spending-lookup
+question: How many VA construction awards in the baseline received only one offer?
+expect_decline: false
+facts:
+  - {name: single-offer awards, number: 443}   # of 1,319
+cited_kinds: ["sql:"]
+max_rejected: 0
+analysts: {required: [spending-analyst], forbidden: [document-analyst, rules-analyst]}
+max_tool_calls: 4
+judge: [faithful]

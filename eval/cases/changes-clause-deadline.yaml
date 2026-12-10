@@ -1,0 +1,15 @@
+# Rules: no contract named, so current rules; text read through get_rule on 2026-12-10.
+
+id: changes-clause-deadline
+category: rules
+question: Under FAR 52.243-4, how many days does a contractor have to assert its right to an adjustment after receiving a written change order?
+expect_decline: false
+facts:   # 52.243-4(e): "within 30 days after (1) receipt of a written change order"
+  - {name: deadline, number: 30}
+cited_kinds: ["ecfr:"]
+max_rejected: 0
+analysts: {required: [rules-analyst], forbidden: [spending-analyst, document-analyst]}
+tool_args:
+  get_rule: {section: "52.243-4"}
+max_tool_calls: 4
+judge: [faithful]

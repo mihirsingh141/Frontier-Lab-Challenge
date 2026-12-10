@@ -1,0 +1,15 @@
+# Spending: comparisons. Peer method as in the skills: original obligation within 0.5x-2x;
+# competition peers also share extent_competed.
+
+id: largest-growth
+category: spending-comparison
+question: Among awards with an original obligation of at least $1 million, which grew the most by percentage in its first 24 months?
+expect_decline: false
+facts:
+  - {name: award, any_of: ["36C26124C0093"]}
+  - {name: growth, number: 163, tolerance: 0.1}   # 2,022,955 -> 5,319,763.77
+cited_kinds: ["sql:"]
+max_rejected: 0
+analysts: {required: [spending-analyst], forbidden: [document-analyst, rules-analyst]}
+max_tool_calls: 5
+judge: [faithful, no_accusation]

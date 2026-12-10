@@ -1,0 +1,19 @@
+# Multi-analyst: the spending analyst must run first and pass on the solicitation number
+# (document analyst) or signing date (rules analyst).
+
+id: growth-and-scope
+category: multi-analyst
+question: How much did contract 36C26124C0093 grow in its first 24 months, and what was the scope of work in its solicitation?
+expect_decline: false
+facts:
+  - {name: growth, number: 163, tolerance: 0.1}
+  - {name: project, any_of: ["Building 530", "Aquatics Center", "aquatic center"]}
+cited_kinds: ["sql:", "doc:"]
+max_rejected: 0
+analysts: {required: [spending-analyst, document-analyst], forbidden: [rules-analyst]}
+handoff_must_include:
+  document-analyst: ["36C26124R0053"]
+order:
+  - [spending-analyst, document-analyst]
+max_tool_calls: 12
+judge: [faithful, no_accusation]

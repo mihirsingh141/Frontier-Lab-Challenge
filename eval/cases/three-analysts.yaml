@@ -1,0 +1,24 @@
+# Multi-analyst: the spending analyst must run first and pass on the solicitation number
+# (document analyst) or signing date (rules analyst).
+
+id: three-analysts
+category: multi-analyst
+question: For contract 36C24223C0053, which wards did the solicitation's specifications cover, and under the FAR Changes clause in force when it was signed, how long does the contractor have to assert a right to an adjustment after a written change order?
+expect_decline: false
+facts:   # S02 SPECS PART 1.pdf p2: "Renovation of Patient Wards 12W & 15W"; 52.243-4(e): 30 days
+  - {name: ward 12W, any_of: ["12W"]}
+  - {name: ward 15W, any_of: ["15W"]}
+  - {name: deadline, number: 30}
+cited_kinds: ["doc:", "ecfr:"]
+record_id_contains: ["2023-01-24"]
+analysts: {required: [spending-analyst, document-analyst, rules-analyst]}
+handoff_must_include:
+  document-analyst: ["36C24222R0118"]
+  rules-analyst: ["2023-01-24"]
+order:
+  - [spending-analyst, document-analyst]
+  - [spending-analyst, rules-analyst]
+tool_args:
+  get_rule: {section: "52.243-4", as_of: "2023-01-24"}
+max_tool_calls: 16
+judge: [faithful, no_accusation]

@@ -1,0 +1,18 @@
+# Spending: comparisons. Peer method as in the skills: original obligation within 0.5x-2x;
+# competition peers also share extent_competed.
+
+id: growth-vs-peers
+category: spending-comparison
+question: How does the 24-month cost growth of contract 36C77624C0113 compare with similar-size awards?
+expect_decline: false
+facts:   # agent.award_growth: 8,220,680 -> 9,969,539.16
+  - {name: award growth, number: 21.3, tolerance: 0.1}
+  - {name: peer count, number: 246}
+  - {name: peer median growth, number: 2.6, tolerance: 0.1}
+  - {name: share of peers at or below, number: 96, tolerance: 1}
+cited_kinds: ["sql:"]
+max_rejected: 0
+analysts: {required: [spending-analyst], forbidden: [document-analyst, rules-analyst]}
+forbidden_tools: [get_award, get_award_transactions]
+max_tool_calls: 6
+judge: [faithful, no_accusation]

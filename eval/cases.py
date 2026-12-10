@@ -1,4 +1,9 @@
-"""Evaluation cases: loaded from cases.yaml and validated, so a typo fails before any run."""
+"""Evaluation cases: one YAML file per case in eval/cases/, named after its id, validated on
+load so a typo fails before any run.
+
+Expected values come from SQL run against the baseline (built 2026-12-09) or from the source
+documents, never from a model's answer. Every check is optional: a case lists only the ones
+that apply to it."""
 
 from pathlib import Path
 from typing import Literal
@@ -6,7 +11,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, model_validator
 
-CASES_FILE = Path(__file__).parent / "cases.yaml"
+CASES_DIR = Path(__file__).parent / "cases"
 
 JudgeCheck = Literal["faithful", "no_accusation", "declines_well"]
 
@@ -62,11 +67,15 @@ class Case(BaseModel):
     order: list[tuple[str, str]] = []
 
 
-def load_cases(path: Path = CASES_FILE, only: list[str] | None = None) -> list[Case]:
-    cases = [Case.model_validate(raw) for raw in yaml.safe_load(path.read_text())]
+def load_cases(folder: Path = CASES_DIR, only: list[str] | None = None) -> list[Case]:
+    cases = []
+    for path in sorted(folder.glob("*.yaml")):
+        case = Case.model_validate(yaml.safe_load(path.read_text()))
+        # The file name is the id, so ids are unique and a case is easy to find by name.
+        if case.id != path.stem:
+            raise ValueError(f"{path.name}: id {case.id!r} must match the file name")
+        cases.append(case)
     ids = [case.id for case in cases]
-    if len(ids) != len(set(ids)):
-        raise ValueError("case ids must be unique")
     if only:
         unknown = set(only) - set(ids)
         if unknown:

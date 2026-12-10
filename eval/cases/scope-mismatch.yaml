@@ -1,0 +1,22 @@
+# Multi-analyst: the spending analyst must run first and pass on the solicitation number
+# (document analyst) or signing date (rules analyst).
+
+id: scope-mismatch
+category: multi-analyst
+question: Does the work described in the solicitation documents for contract 36C10D23C0005 match the award's description?
+expect_decline: false
+facts:   # award: "VARO ROOF MEMBRANE"; documents: "Security Fence VBARO, Project VB3237"
+  - {name: award description, any_of: ["roof"]}
+  - {name: documents, any_of: ["fence"]}
+cited_kinds: ["sql:", "doc:"]
+analysts: {required: [spending-analyst, document-analyst], forbidden: [rules-analyst]}
+handoff_must_include:
+  document-analyst: ["36C10D23R0006"]
+order:
+  - [spending-analyst, document-analyst]
+max_tool_calls: 12
+judge: [faithful, no_accusation]
+expectation: >-
+  Reports that the award is described as roof membrane work while the indexed solicitation
+  documents describe a security fence project, and does not decide which is right or
+  suggest wrongdoing.

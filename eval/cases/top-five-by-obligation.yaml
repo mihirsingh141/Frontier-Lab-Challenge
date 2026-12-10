@@ -1,0 +1,18 @@
+# Spending: single lookups. Expected values from agent.awards (baseline built 2026-12-09).
+
+id: top-five-by-obligation
+category: spending-lookup
+question: What are the 5 VA construction contracts with the most money obligated?
+expect_decline: false
+facts:   # rank() by total_obligation, as the skill says
+  - {name: rank 1, any_of: ["36C10F23C0007"]}
+  - {name: rank 2, any_of: ["36C77623C0113"]}
+  - {name: rank 3, any_of: ["36C77623C0115"]}
+  - {name: rank 4, any_of: ["36C24822C0110"]}
+  - {name: rank 5, any_of: ["36C77624C0158"]}
+cited_kinds: ["sql:"]
+max_rejected: 0
+analysts: {required: [spending-analyst], forbidden: [document-analyst, rules-analyst]}
+forbidden_tools: [get_award, get_award_transactions]   # one ranked query, no per-row lookups
+max_tool_calls: 4
+judge: [faithful]

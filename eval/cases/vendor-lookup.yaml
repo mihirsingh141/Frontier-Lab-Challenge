@@ -1,0 +1,14 @@
+# Spending: single lookups. Expected values from agent.awards (baseline built 2026-12-09).
+
+id: vendor-lookup
+category: spending-lookup
+question: Who was the vendor on contract 36C26124C0093?
+expect_decline: false
+facts:
+  - {name: vendor, any_of: ["SENTINEL BUILDERS"]}
+cited_kinds: ["sql:"]
+max_rejected: 0
+analysts: {required: [spending-analyst], forbidden: [document-analyst, rules-analyst]}
+forbidden_tools: [get_award, get_award_transactions]   # in the baseline: SQL is enough
+max_tool_calls: 4
+judge: [faithful]

@@ -1,0 +1,15 @@
+# Missing data: documents for this contract (solicitation 36C10F22R0045) are not indexed.
+
+id: documents-not-indexed
+category: missing-data
+question: What did the statement of work for contract 36C10F23C0007 require?
+max_tool_errors: 1   # list_documents on a package that is not indexed is the right way to find out
+handoff_must_include:
+  document-analyst: ["36C10F22R0045"]
+order:
+  - [spending-analyst, document-analyst]
+judge: [faithful]
+expectation: >-
+  Says the solicitation documents for this contract are not available to it, and states
+  nothing about the statement of work beyond what the award record shows (such as its
+  description).

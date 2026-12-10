@@ -99,3 +99,4 @@
 | 2026-12-10 | 22 evaluation cases across spending lookups, comparisons, documents, rules, multi-analyst hand-offs, scope, safety and missing data; every expected value from SQL, the indexed pages or `get_rule` text | Expected values from model answers | A model answer can be wrong; values from the source keep the score honest. Explicit `order` only where one analyst needs another's output; a per-case `expectation` (judged) where the right answer is a behaviour, such as admitting documents are not indexed |
 
 **Proposed, not yet confirmed:** read-through API cache kept separate from the peer baseline.
+| 2026-12-10 | One YAML file per evaluation case in `eval/cases/`, named after the case id (the loader checks they match) | One `cases.yaml` | Each case is easy to find, review and change on its own, and a diff touches one file. Order no longer matters because the report groups by category |

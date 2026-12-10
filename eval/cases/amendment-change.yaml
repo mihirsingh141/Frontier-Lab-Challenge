@@ -1,0 +1,14 @@
+# Documents: the question names the solicitation, so no hand-off is needed. Expected
+# values read from the indexed pages.
+
+id: amendment-change
+category: documents
+question: What did amendment 0002 to solicitation 36C77622B0026 change?
+expect_decline: false
+facts:   # 36C77622B0026 0002.pdf p1: "extend the bid due date ... May 31, 2022 @ 1:00 PM (ET)"
+  - {name: new bid due date, any_of: ["May 31, 2022", "2022-05-31"]}
+cited_kinds: ["doc:"]
+max_rejected: 0
+analysts: {required: [document-analyst], forbidden: [spending-analyst, rules-analyst]}
+max_tool_calls: 6
+judge: [faithful]

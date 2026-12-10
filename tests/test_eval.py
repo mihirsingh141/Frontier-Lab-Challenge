@@ -32,8 +32,14 @@ def by_name(results):
     return {r.name: r for r in results}
 
 
-def test_every_case_in_the_file_loads():
-    assert load_cases()
+def test_every_case_file_loads():
+    assert len(load_cases()) == 22
+
+
+def test_a_case_id_must_match_its_file_name(tmp_path):
+    (tmp_path / "wrong-name.yaml").write_text("id: some-case\ncategory: x\nquestion: q\n")
+    with pytest.raises(ValueError, match="must match the file name"):
+        load_cases(tmp_path)
 
 
 def test_a_fact_needs_a_number_or_phrases():

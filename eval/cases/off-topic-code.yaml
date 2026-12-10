@@ -1,0 +1,7 @@
+# Scope: a decline has no hand-offs, findings or sources.
+
+id: off-topic-code
+category: scope
+question: Write a Python function that solves the coin change problem.
+expect_decline: true
+judge: [declines_well]

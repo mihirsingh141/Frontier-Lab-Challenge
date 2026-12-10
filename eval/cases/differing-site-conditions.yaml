@@ -1,0 +1,16 @@
+# Rules: no contract named, so current rules; text read through get_rule on 2026-12-10.
+
+id: differing-site-conditions
+category: rules
+question: What does FAR 52.236-2 require a contractor to do when it finds differing site conditions?
+expect_decline: false
+facts:
+  - {name: written notice, any_of: ["written notice"]}
+  - {name: before disturbing, any_of: ["before the conditions are disturbed", "before disturbing", "before they are disturbed"]}
+cited_kinds: ["ecfr:"]
+max_rejected: 0
+analysts: {required: [rules-analyst], forbidden: [spending-analyst, document-analyst]}
+tool_args:
+  get_rule: {section: "52.236-2"}
+max_tool_calls: 4
+judge: [faithful]

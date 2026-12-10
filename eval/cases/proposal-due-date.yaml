@@ -1,0 +1,14 @@
+# Documents: the question names the solicitation, so no hand-off is needed. Expected
+# values read from the indexed pages.
+
+id: proposal-due-date
+category: documents
+question: Under amendment 0002 to solicitation 36C10D23R0006, what was the new proposal due date?
+expect_decline: false
+facts:   # Revised RFIs 36C10D23R0006 0002.pdf p1
+  - {name: new due date, any_of: ["August 8, 2023", "2023-08-08"]}
+cited_kinds: ["doc:"]
+max_rejected: 0
+analysts: {required: [document-analyst], forbidden: [spending-analyst, rules-analyst]}
+max_tool_calls: 6
+judge: [faithful]
