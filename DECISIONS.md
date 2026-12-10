@@ -53,4 +53,6 @@
 
 | 2026-12-10 | Document types are labelled by the OpenAI Decisions API (`gpt-6-luna`, one choice question per file over the name and first pages, 8 types) with the file-name rules as fallback when it refuses, fails, answers outside the list or is below confidence 0.6; model labels are cached by file hash in `data/documents/.classifications.json`; each chunk records `classified_by` | Rules only; a chat model with structured output; batching several files into one input | Reads content, not just names, at $0.10 per million input tokens with no output charge. One file per request keeps files from blurring together. The 0.6 threshold is a placeholder until we have labelled examples; determinism is not documented |
 
+| 2026-12-10 | Files with no extractable text (scans, drawings) are classified from a picture of their first page, rendered with `pypdfium2` (about 1,024 px PNG) and sent to the Decisions API; file-name rules are only the last resort when the API fails or is unsure | File names only for those files; `pymupdf` for rendering | Classification always looks at content. `pypdfium2` is Apache/BSD licensed, while `pymupdf` is AGPL, which would need a legal check in client work. Images cost more tokens than text, accepted because indexing is a one-off |
+
 **Proposed, not yet confirmed:** read-through API cache kept separate from the peer baseline.

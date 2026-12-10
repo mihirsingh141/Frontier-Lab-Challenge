@@ -19,6 +19,15 @@ DOC_TYPES: dict[str, str] = {
 
 
 @dataclass(frozen=True)
+class FileSample:
+    """What a classifier looks at: the name and the start of the content."""
+
+    name: str
+    text: str = ""  # the first pages' text; empty when none could be extracted
+    image_png: bytes | None = None  # the first page as a picture, for PDFs without text
+
+
+@dataclass(frozen=True)
 class Classification:
     doc_type: str  # one of DOC_TYPES
     method: str  # which classifier decided, kept so labels can be audited
@@ -33,8 +42,7 @@ class DocumentClassifier(ABC):
         self.options = config.documents
 
     @abstractmethod
-    def classify(self, file_name: str, text: str) -> Classification:
-        """`text` is the start of the file, empty when nothing could be read (scans, unsupported types)."""
+    def classify(self, sample: FileSample) -> Classification: ...
 
 
 _REGISTRY: dict[str, type[DocumentClassifier]] = {}

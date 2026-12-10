@@ -1,6 +1,6 @@
 import re
 
-from src.ingest.documents.classifiers.base import Classification, DocumentClassifier, register_classifier
+from src.ingest.documents.classifiers.base import Classification, DocumentClassifier, FileSample, register_classifier
 
 # File-name rules. First match wins, so order matters: "Revised RFIs ... 0002.pdf" is Q&A, not an amendment
 RULES = [
@@ -20,10 +20,11 @@ COMPILED = [(name, re.compile(pattern, re.IGNORECASE)) for name, pattern in RULE
 
 @register_classifier("rules")
 class RuleClassifier(DocumentClassifier):
-    """Guesses from the file name only. Free and predictable; misses files with unusual names."""
+    """Guesses from the file name only. Free and predictable; misses files with unusual names.
+    Used on its own, or as the last resort when the model cannot answer."""
 
-    def classify(self, file_name: str, text: str) -> Classification:
+    def classify(self, sample: FileSample) -> Classification:
         for name, pattern in COMPILED:
-            if pattern.search(file_name):
+            if pattern.search(sample.name):
                 return Classification(name, "rules")
         return Classification("other", "rules")

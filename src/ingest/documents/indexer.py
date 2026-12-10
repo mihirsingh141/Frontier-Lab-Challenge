@@ -7,10 +7,11 @@ from dataclasses import dataclass, field
 
 from src.config import DocumentsConfig
 from src.ingest.awards.models import AwardSolicitation
-from src.ingest.documents.classifiers import CachedClassifier
+from src.ingest.documents.classifiers import CachedClassifier, FileSample
 from src.ingest.documents.extractors import extractor_for
 from src.ingest.documents.index import DocumentIndex
 from src.ingest.documents.models import DocumentChunk, Page, SourceFile
+from src.ingest.documents.rendering import render_first_page
 from src.ingest.documents.sources import DocumentSource
 from src.utils.chunker import BaseChunker
 from src.utils.embeddings import BaseEmbedder
@@ -71,9 +72,10 @@ class DocumentIndexer:
         fetched = self._source.fetch(file)
         label = f"{file.solicitation_number}/{fetched.name}"
         pages = self._read_pages(fetched.name, fetched.data)
-        # Labelled from the name and the first pages; files we cannot read get the name only
+        # Labelled from the content: the first pages' text, or a picture of page 1 for scans and drawings
         opening = "\n".join(p.text for p in (pages or [])[:2])
-        kind = self._classifier.classify(fetched.name, opening, fetched.data)
+        picture = render_first_page(fetched.data) if not opening and fetched.name.lower().endswith(".pdf") else None
+        kind = self._classifier.classify(FileSample(fetched.name, opening, picture), fetched.data)
         doc_type = kind.doc_type
         if pages is None:
             logger.info("%s: placeholder only (unsupported, too large or no text)", label)

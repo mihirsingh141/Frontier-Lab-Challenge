@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from src.ingest.documents.classifiers.base import Classification, DocumentClassifier
+from src.ingest.documents.classifiers.base import Classification, DocumentClassifier, FileSample
 
 
 class CachedClassifier:
@@ -15,11 +15,11 @@ class CachedClassifier:
         self._inner, self._path = inner, path
         self._saved: dict[str, dict] = json.loads(path.read_text()) if path.exists() else {}
 
-    def classify(self, file_name: str, text: str, data: bytes) -> Classification:
+    def classify(self, sample: FileSample, data: bytes) -> Classification:
         key = hashlib.sha256(data).hexdigest()
         if key in self._saved:
             return Classification(**self._saved[key])
-        result = self._inner.classify(file_name, text)
+        result = self._inner.classify(sample)
         if result.method != "rules":
             self._saved[key] = result.__dict__
             self._path.parent.mkdir(parents=True, exist_ok=True)
