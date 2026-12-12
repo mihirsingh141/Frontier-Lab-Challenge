@@ -43,7 +43,8 @@ class MemoryConversationStore(ConversationStore):
         self._titles.setdefault(conversation_id, make_title(question))
         self._turns.setdefault(conversation_id, []).append(ConversationTurn(
             question=question, answer=result.answer, findings=result.findings, sources=result.sources,
-            rejected_count=len(result.rejected), created_at=datetime.now(UTC),
+            rejected_count=len(result.rejected), tokens_used=result.tokens_used,
+            limit_reached=result.limit_reached, created_at=datetime.now(UTC),
         ))
 
     async def recent(self, limit: int) -> list[ConversationSummary]:

@@ -179,6 +179,17 @@ class ModelsConfig(BaseModel):
         return [f"{provider}/{model}" for provider, models in self.choices.items() for model in models]
 
 
+class TokenBudgetConfig(BaseModel):
+    """Token limits. Counted from each model call's reported usage (input plus output),
+    for the orchestrator, the analysts and the verifier together."""
+
+    # One answer: a runaway loop is stopped before its next model call
+    turn_limit: PositiveInt = 250_000
+    # One conversation, all its turns together: past this it must continue in a new thread
+    conversation_limit: PositiveInt = 1_000_000
+    warn_at: float = 0.75  # the UI warns once a conversation has used this share of its limit
+
+
 class AppConfig(BaseModel):
     """Everything in config/config.yaml."""
 
@@ -193,6 +204,7 @@ class AppConfig(BaseModel):
     # Orchestrator history is summarized past this size, keeping the latest messages
     summarize_at_tokens: PositiveInt = 60_000
     keep_messages: PositiveInt = 10
+    token_budget: TokenBudgetConfig = TokenBudgetConfig()
     postgres: PostgresConfig
     ingestion: IngestionConfig = IngestionConfig()
     tools: ToolsConfig = ToolsConfig()

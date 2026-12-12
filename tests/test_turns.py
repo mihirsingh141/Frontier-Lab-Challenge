@@ -17,7 +17,7 @@ class SlowService:
     def release(self, question):
         self.gates.setdefault(question, asyncio.Event()).set()
 
-    async def review(self, question, conversation_id, on_step=None):
+    async def review(self, question, conversation_id, on_step=None, handoff=None):
         self.started.append(question)
         if on_step:
             on_step(ProgressStep(kind="tool", agent="Spending analyst", text=f"working on {question}", at=0.0))
@@ -144,10 +144,12 @@ def test_tool_descriptions_stay_short_and_name_the_thing_asked_for():
 def test_the_turn_log_writes_handoffs_tool_calls_and_a_summary(caplog):
     from langchain_core.messages import AIMessage, ToolMessage
 
+    from src.agents.token_budget import TokenMeter
     from src.agents.turn_log import TurnLog
 
     caplog.set_level("INFO", logger="review")
-    tracker, log = ProgressTracker(), TurnLog("abcdef1234", "How much did 36C26124C0093 grow?")
+    meter = TokenMeter(10_000)
+    tracker, log = ProgressTracker(), TurnLog("abcdef1234", "How much did 36C26124C0093 grow?", meter)
     error = [{"type": "text", "text": 'Error executing tool execute_sql: column "x" does not exist'}]
     failed = ToolMessage(error, tool_call_id="c", status="error")  # how MCP errors arrive
     model = AIMessage("", usage_metadata={"input_tokens": 100, "output_tokens": 20, "total_tokens": 120})
@@ -159,6 +161,7 @@ def test_the_turn_log_writes_handoffs_tool_calls_and_a_summary(caplog):
         event("on_tool_end", "task", "t1"),
     ]
     for e in events:
+        meter.observe(e)
         log.event(e, tracker.step(e))
     log.finished({"verified": [1, 2], "rejected": [], "attempts": 1})
 

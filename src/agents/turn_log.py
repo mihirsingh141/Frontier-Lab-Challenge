@@ -7,6 +7,7 @@ arguments, timings and counts only, never document or answer text. MLflow keeps 
 import logging
 import time
 
+from src.agents.token_budget import TokenMeter
 from src.agents.progress import OUTPUT_TOOLS, ProgressStep, agent_label, describe_tool, shorten
 
 logger = logging.getLogger("review")
@@ -14,12 +15,13 @@ ERROR_CHARS = 120  # our own tools' error messages, e.g. a SQL error, shortened
 
 
 class TurnLog:
-    def __init__(self, conversation_id: str, question: str) -> None:
+    def __init__(self, conversation_id: str, question: str, meter: TokenMeter) -> None:
+        self._meter = meter  # counts the turn's tokens; the log only reports them
         self._tag = f"[{conversation_id[:8]}]"  # enough to match a line to its MLflow session
         self._started = time.monotonic()
         # run_id of each running tool -> (agent, what it was asked, start time)
         self._tools: dict[str, tuple[str, str, float]] = {}
-        self._tool_calls = self._failed_tools = self._model_calls = self._tokens = 0
+        self._tool_calls = self._failed_tools = self._model_calls = 0
         logger.info("%s new turn: %s", self._tag, shorten(question, 100))
 
     def event(self, event: dict, step: ProgressStep | None) -> None:
@@ -42,17 +44,18 @@ class TurnLog:
             self._line(f"{agent}: {asked} ({time.monotonic() - started:.1f} s, {outcome})")
         elif kind == "on_chat_model_end":
             self._model_calls += 1
-            usage = getattr(data.get("output"), "usage_metadata", None) or {}
-            self._tokens += usage.get("total_tokens", 0)
 
     def finished(self, state: dict) -> None:
         retries = max(state.get("attempts", 1) - 1, 0)  # attempts counts verifier rounds
         self._line(
             f"turn done: {len(state['verified'])} finding(s), {len(state['rejected'])} rejected, "
-            f"{self._model_calls} model calls, {self._tokens:,} tokens, "
+            f"{self._model_calls} model calls, {self._meter.used:,} tokens, "
             f"{self._tool_calls} tool calls ({self._failed_tools} failed)"
             + (f", {retries} verifier retries" if retries else "")
         )
+
+    def limit_reached(self, error: BaseException) -> None:
+        self._line(f"turn stopped at the token limit ({error})")
 
     def stopped(self) -> None:
         self._line("turn stopped by the user")

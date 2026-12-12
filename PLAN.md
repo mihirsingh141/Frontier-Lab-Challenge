@@ -21,7 +21,7 @@ This assistant answers questions about VA construction contracts and assembles c
 1. **Evaluation set: 22 cases written, first full run next.** `eval/run.py` runs cases, scores each turn from its MLflow trace (answer and process checks in code, plus an LLM judge) and writes results. Injection is tested only through the question (no planted document).
 2. **Deep verification:** built 2026-12-10. Picked per message (Simple / Deep in the UI). Next: planted-error cases to measure how many wrong claims it catches and how many good ones it wrongly rejects; the reply is still not checked.
 3. **Scope rule:** built 2026-12-10 (prompt only); to be measured in the evaluation.
-4. **Token budget per turn:** not built (a step limit and per-call token caps are).
+4. **Token limits:** built 2026-12-11: per answer (stopped before the next model call) and per conversation (then continue in a new thread with downloadable handoff notes, uploaded with its first message). Limits are guesses until tuned from real traces.
 5. **README and demo:** demo path of 2–3 questions, warm caches, recorded backup, architecture diagram updated.
 
 **Known issues:**
@@ -160,7 +160,7 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 | Off-topic requests declined | Built: scope rule in the orchestrator prompt (7 of 8 live checks as intended; a DoD question got the generic decline instead of naming the VA-only data) |
 | Step limit (40 per agent run), per-request timeouts, retries with backoff and jitter, stale cache when an API is down | Built |
 | Queue cap per conversation, Stop, turns that survive a closed tab | Built |
-| Token limit per turn | Not built |
+| Token limit per answer and per conversation, handoff notes to continue | Built 2026-12-11 |
 | About 20 golden cases (figures, citations, hand-offs, refusals, planted injection); compare models | 22 cases written (`eval/cases/`, one file each), answer and process scored apart; first full run next |
 | Trace of every agent step, tool call, latency and token count (MLflow) | Built |
 | Live progress in the UI (hand-offs, tool calls, verifier) | Built |

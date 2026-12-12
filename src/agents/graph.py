@@ -23,7 +23,8 @@ class ReviewState(TypedDict):
     # Kept across turns
     evidence: dict[str, str]  # so follow-ups can cite records fetched earlier
     unreported: list[Rejection]  # final rejections the agent has not been told about yet
-    stopped: str  # a question the user stopped before its answer; told to the agent next turn
+    stopped: str  # a question stopped before its answer; told to the agent next turn
+    tokens_used: int  # this conversation's total, for the conversation limit
     # Reset every turn
     question: str
     reply: str  # the agent's latest chat text, not yet checked
@@ -38,13 +39,14 @@ class ReviewState(TypedDict):
 
 def stopped_note(question: str) -> str:
     return (
-        "[Note from the app, not the user] The user stopped your answer to "
-        f"{question!r} before it finished; nothing from it was shown to them."
+        "[Note from the app, not the user] Your answer to "
+        f"{question!r} was stopped before it finished (by the user or the token limit); "
+        "nothing from it was shown to them."
     )
 
 
 def new_turn(question: str) -> dict:
-    # evidence, unreported and stopped are left out on purpose: the checkpointer keeps them
+    # evidence, unreported, stopped and tokens_used are left out on purpose: the checkpointer keeps them
     return {
         "question": question, "reply": "", "findings": [], "verified": [],
         "rejected": [], "attempts": 0, "unchecked": [], "answer": "", "sources": [],

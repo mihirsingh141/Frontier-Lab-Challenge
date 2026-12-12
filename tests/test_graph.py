@@ -139,6 +139,6 @@ def test_a_stopped_turn_is_saved_and_the_agent_is_told_next_turn():
         return orchestrator.calls, await store.turns("c1")
 
     calls, turns = asyncio.run(scenario())
-    assert "stopped your answer to 'slow'" in calls[2] and calls[2].endswith("instead, this")
+    assert "Your answer to 'slow' was stopped" in calls[2] and calls[2].endswith("instead, this")
     assert [t.answer for t in turns][1] == "Stopped before the answer was finished."
     assert len(turns) == 3

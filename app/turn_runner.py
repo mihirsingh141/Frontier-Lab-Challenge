@@ -74,6 +74,7 @@ class Turn:
     service: ReviewService
     outcome: asyncio.Future  # resolves to Finished, Stopped or Failed
     model: str = ""
+    handoff: str | None = None  # notes from an earlier thread, sent with this message
     steps: list[ProgressStep] = field(default_factory=list)  # replayed to late followers
     started_at: float = 0.0  # time.monotonic() when it began running
 
@@ -93,14 +94,17 @@ class TurnRunner:
     def __init__(self) -> None:
         self._lines: dict[str, Line] = {}
 
-    def submit(self, service: ReviewService, question: str, conversation_id: str, model: str = "") -> Turn:
+    def submit(
+        self, service: ReviewService, question: str, conversation_id: str, model: str = "",
+        handoff: str | None = None,
+    ) -> Turn:
         line = self._lines.get(conversation_id)
         if line is None:
             line = self._lines[conversation_id] = Line()
             line.worker = asyncio.create_task(self._work(conversation_id, line))
         elif len(line.waiting) >= MAX_QUEUED:
             raise QueueFull(conversation_id)
-        turn = Turn(question, service, asyncio.get_running_loop().create_future(), model)
+        turn = Turn(question, service, asyncio.get_running_loop().create_future(), model, handoff)
         line.waiting.append(turn)
         if line.current is not None:  # it has to wait: tell whoever is watching
             self._publish(line, Queued(self._waiting(line)))
@@ -153,7 +157,7 @@ class TurnRunner:
                 turn.steps.append(step)
                 self._publish(line, step)
 
-            line.task = asyncio.create_task(turn.service.review(turn.question, conversation_id, on_step))
+            line.task = asyncio.create_task(turn.service.review(turn.question, conversation_id, on_step, turn.handoff))
             # wait(), not await: a cancelled turn must not cancel this worker too
             await asyncio.wait([line.task])
             outcome = self._outcome(turn.question, line.task)

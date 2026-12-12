@@ -8,9 +8,10 @@ from fastapi.responses import StreamingResponse
 
 from app.dependencies import get_review_services, get_turn_runner
 from app.model_choice import ReviewServices, UnknownModel
-from app.models.review import CancelResponse, ReviewRequest, ReviewResponse
+from app.models.review import CancelResponse, ReviewRequest, ReviewResponse, TokenUsage
 from app.turn_runner import Event, Failed, Finished, Idle, Queued, QueueFull, Started, Stopped, TurnRunner
 from src.agents.progress import ProgressStep
+from src.config import load_app_config
 from src.models import ReviewResult
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
@@ -30,10 +31,15 @@ def submit(runner: TurnRunner, services: ReviewServices, request: ReviewRequest)
     except UnknownModel as error:
         raise HTTPException(422, str(error)) from error
     try:
-        turn = runner.submit(service, request.question, str(conversation_id), model)
+        turn = runner.submit(service, request.question, str(conversation_id), model, request.handoff)
     except QueueFull as error:
         raise HTTPException(429, FULL) from error
     return conversation_id, turn
+
+
+def token_usage(used: int) -> TokenUsage:
+    budget = load_app_config().token_budget
+    return TokenUsage(used=used, limit=budget.conversation_limit, warn_at=budget.warn_at)
 
 
 def response_for(conversation_id: UUID, result: ReviewResult) -> ReviewResponse:
@@ -41,6 +47,7 @@ def response_for(conversation_id: UUID, result: ReviewResult) -> ReviewResponse:
         conversation_id=conversation_id,
         answer=result.answer, findings=result.findings, sources=result.sources,
         rejected_count=len(result.rejected),
+        usage=token_usage(result.tokens_used), limit_reached=result.limit_reached,
     )
 
 
