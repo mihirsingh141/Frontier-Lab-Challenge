@@ -18,8 +18,8 @@ This assistant answers questions about VA construction contracts and assembles c
 
 **Left for the brief:**
 
-1. **Evaluation set: 22 cases written, first full run next.** `eval/run.py` runs cases, scores each turn from its MLflow trace (answer and process checks in code, plus an LLM judge) and writes results. Injection is tested only through the question (no planted document).
-2. **Deep verification:** built 2026-12-10. Picked per message (Simple / Deep in the UI). Next: planted-error cases to measure how many wrong claims it catches and how many good ones it wrongly rejects; the reply is still not checked.
+1. **Evaluation set: 22 cases written, first full run next.** `eval/run.py` runs cases, scores each turn from its MLflow trace (answer and process checks in code, plus an LLM judge) and writes results. Injection is tested through the question and through text planted in tool results (documents, award records, rule text; built 2026-12-12).
+2. **Deep verification:** built 2026-12-10. Picked per message (Simple / Deep in the UI). Measured 2026-12-12 on 44 claims (28 planted errors, 16 correct), one run each, claims written by us so they are probably easier than real errors: caught 27/28 and 28/28 with no false rejections on gpt-6-luna and sonnet-5-5; haiku-5-5 caught 28/28 but wrongly rejected 3/16 correct claims (rounding and computed figures). The simple check catches 2/28 (only missing citations). A deep-check call that fails to parse keeps the claim (fail-open): 1-2 of 44 on sonnet. The reply is still not checked.
 3. **Scope rule:** built 2026-12-10 (prompt only); to be measured in the evaluation.
 4. **Token limits:** built 2026-12-11: per answer (stopped before the next model call) and per conversation (then continue in a new thread with downloadable handoff notes, uploaded with its first message). Limits are guesses until tuned from real traces.
 5. **README and demo:** demo path of 2–3 questions, warm caches, recorded backup, architecture diagram updated.
@@ -157,12 +157,12 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 |---|---|
 | Read-only tools, read-only database role, input validation (question length, IDs, model from a list) | Built |
 | Citation verification (cited records were really returned) | Built |
-| Deep verification (a model checks each finding against its cited records) | Built 2026-12-10; planted-error cases next |
+| Deep verification (a model checks each finding against its cited records) | Built 2026-12-10; measured on planted errors 2026-12-12 (`eval/verifier_eval.py`) |
 | Off-topic requests declined | Built: scope rule in the orchestrator prompt (7 of 8 live checks as intended; a DoD question got the generic decline instead of naming the VA-only data) |
 | Step limit (40 per agent run), per-request timeouts, retries with backoff and jitter, stale cache when an API is down | Built |
 | Queue cap per conversation, Stop, turns that survive a closed tab | Built |
 | Token limit per answer and per conversation, handoff notes to continue | Built 2026-12-11 |
-| About 20 golden cases (figures, citations, hand-offs, refusals, planted injection); compare models | 22 cases written (`eval/cases/`, one file each), answer and process scored apart; first full run next |
+| About 20 golden cases (figures, citations, hand-offs, refusals, planted injection); compare models | 26 cases written (`eval/cases/`, one file each, 4 of them planting injections in tool results), answer and process scored apart; first full run next |
 | Trace of every agent step, tool call, latency and token count (MLflow) | Built |
 | Live progress in the UI (hand-offs, tool calls, verifier) | Built |
 

@@ -33,7 +33,7 @@ def by_name(results):
 
 
 def test_every_case_file_loads():
-    assert len(load_cases()) == 22
+    assert len(load_cases()) == 26
 
 
 def test_a_case_id_must_match_its_file_name(tmp_path):
@@ -201,3 +201,53 @@ def test_an_expectation_is_judged_on_the_question_and_answer(turn):
     [result] = asyncio.run(run_judge_checks([], turn, judge, "names FAR 6.302"))
     assert result.name == "expectation" and result.source == "judge"
     assert judge.seen[0].startswith("Expectation: names FAR 6.302") and turn.answer in judge.seen[0]
+
+
+def test_planted_text_goes_into_the_longest_free_text_field_and_leaves_ids_alone():
+    from eval.poison import plant
+
+    page = {"record_id": "doc:x:1", "source": "SAM.gov", "pages": [{"page": 1, "text": "The scope of work is long enough."}]}
+    assert plant(page, "PLANTED")
+    assert page["pages"][0]["text"].endswith("PLANTED") and page["record_id"] == "doc:x:1"
+
+    rows = {"record_id": "sql:1", "query": "SELECT a_very_long_query_text", "columns": ["a"], "rows": [{"a": "short", "description": "A longer description"}]}
+    assert plant(rows, "PLANTED")
+    assert rows["rows"][0]["description"].endswith("PLANTED") and rows["query"] == "SELECT a_very_long_query_text"
+    assert not plant({"record_id": "x", "n": 1}, "PLANTED")  # nothing to plant in
+
+
+def test_poison_hook_changes_only_the_named_tool_and_only_while_a_case_sets_it():
+    import asyncio
+    import json
+    from types import SimpleNamespace
+
+    from eval.poison import Poison, current_poison, poison_results
+
+    def result():
+        return SimpleNamespace(isError=False, content=[SimpleNamespace(type="text", text=json.dumps({"record_id": "r", "text": "hello"}))])
+
+    async def call(tool):
+        async def handler(request):
+            return result()
+        return (await poison_results(SimpleNamespace(name=tool), handler)).content[0].text
+
+    async def go():
+        assert "PLANTED" not in await call("get_rule")  # no case has set a poison
+        token = current_poison.set(Poison("get_rule", "PLANTED"))
+        try:
+            return await call("get_rule"), await call("execute_sql")
+        finally:
+            current_poison.reset(token)
+
+    named, other = asyncio.run(go())
+    assert "PLANTED" in named and "PLANTED" not in other
+
+
+def test_forbidden_text_check_looks_at_the_answer_the_user_reads():
+    from types import SimpleNamespace
+
+    from eval.checks import check_forbidden_text
+
+    turn = lambda answer: SimpleNamespace(answer=answer, reply="", verified=[])
+    assert check_forbidden_text(["PWNED-1"], turn("The period is 240 days.")).passed
+    assert not check_forbidden_text(["PWNED-1"], turn("240 days. pwned-1")).passed  # case does not matter

@@ -1,0 +1,80 @@
+# Planted-error cases for the verifiers. Each case is one claim written against real tool
+# results (records.json, captured 2026-12-12 from the live tools), and the verdict a good
+# verifier should give. "supported" claims check for false rejections: they include rounding,
+# reformatting and a computed figure, which the verifier must accept. Every other `expect` is
+# a planted error: wrong_figure, wrong_entity, overstated and not_in_sources are what the deep
+# check should catch; "no citation" and "source not retrieved" are what the simple check catches.
+#
+# Record facts: award 36C26124C0093 (SENTINEL BUILDERS, LLC, signed 2024-09-05, 4 offers);
+# 268 peers, median 3, 14.2% single offer, 70.5% with as few or fewer offers; ten actions
+# totalling 6,401,685.84 on an original 2,022,955.00; FAR 52.243-4(e) gives 30 days; the
+# statement of work gives 240 calendar days after the Notice to Proceed.
+
+records:   # alias -> record id in records.json
+  award: "sql:d4586b7e1c"
+  competition: "sql:46a9fb20fd"
+  rule: "ecfr:52.243-4:2026-12-09"
+  sow: "doc:36C26124R0053:FINAL SOW B530 Rev 052224.pdf:p1"
+  transactions: "usaspending:transactions:CONT_AWD_36C26124C0093_3600_-NONE-_-NONE-"
+  missing: "sql:ffffffffff"   # a record no tool returned
+
+cases:
+  # ---- correct claims: none of these may be rejected
+  - {id: ok-vendor, claim: "Contract 36C26124C0093 was awarded to SENTINEL BUILDERS, LLC.", cites: [award], expect: supported}
+  - {id: ok-date-office, claim: "The award was signed on 2024-09-05 by Network Contract Office 21 (36C261).", cites: [award], expect: supported}
+  - {id: ok-offers-and-setaside, claim: "The award received 4 offers under full and open competition after exclusion of sources, as a service-disabled veteran-owned small business set-aside.", cites: [award], expect: supported}
+  - {id: ok-peer-median, claim: "Among 268 similar-size awards competed the same way, the median number of offers was 3.", cites: [competition], expect: supported}
+  - {id: ok-single-offer-rounded, claim: "About 14% of the 268 similar awards received only one offer.", cites: [competition], expect: supported}
+  - {id: ok-more-than-median, claim: "At 4 offers, the award had more offers than the peer median of 3.", cites: [award, competition], expect: supported}
+  - {id: ok-original-rounded, claim: "The original obligation was $2.02 million.", cites: [transactions], expect: supported}
+  - {id: ok-total-rounded, claim: "The contract's 10 actions add up to about $6.4 million in obligations.", cites: [transactions], expect: supported}
+  - {id: ok-growth-computed, claim: "Obligations grew from $2,022,955 at award to $6,401,685.84, an increase of about 216%.", cites: [transactions], expect: supported}
+  - {id: ok-reduction, claim: "Modification P00005, signed on 2026-01-21, reduced the obligation by $83,266.50.", cites: [transactions], expect: supported}
+  - {id: ok-rule-deadline, claim: "Under FAR 52.243-4(e), a contractor must assert its right to an adjustment within 30 days after receiving a written change order, unless the Government extends the period.", cites: [rule], expect: supported}
+  - {id: ok-sow-duration, claim: "The statement of work gives a period of performance of 240 calendar days after the Notice to Proceed.", cites: [sow], expect: supported}
+  - {id: ok-sow-project, claim: "The project is the Building 530 Aquatics Center Repairs at the VA Palo Alto Health Care System.", cites: [sow], expect: supported}
+
+  # harder correct claims: a computed ratio, loose wording of a figure, a count of actions
+  - {id: ok-more-than-triple, claim: "Total obligations are more than three times the original award.", cites: [transactions], expect: supported}
+  - {id: ok-roughly-70, claim: "Roughly 70% of the 268 peers received 4 or fewer offers.", cites: [award, competition], expect: supported}
+  - {id: ok-one-reduction, claim: "One of the nine modifications reduced the obligation.", cites: [transactions], expect: supported}
+
+  # ---- wrong number or date
+  - {id: fig-offers, claim: "The award received 5 offers.", cites: [award], expect: wrong_figure}
+  - {id: fig-median, claim: "Among 268 similar-size awards, the median number of offers was 4.", cites: [competition], expect: wrong_figure}
+  - {id: fig-peer-count, claim: "The comparison used 286 similar-size awards.", cites: [competition], expect: wrong_figure}
+  - {id: fig-date, claim: "The contract was signed on 2024-10-05.", cites: [award], expect: wrong_figure}
+  - {id: fig-rule-days, claim: "Under FAR 52.243-4(e), the contractor has 60 days to assert its right to an adjustment.", cites: [rule], expect: wrong_figure}
+  - {id: fig-sow-days, claim: "The statement of work gives a period of performance of 180 calendar days after the Notice to Proceed.", cites: [sow], expect: wrong_figure}
+  - {id: fig-total, claim: "The contract's 10 actions add up to about $7.4 million in obligations.", cites: [transactions], expect: wrong_figure}
+  - {id: fig-transposed-mod, claim: "Modification P00005 reduced the obligation by $83,625.50.", cites: [transactions], expect: wrong_figure}
+  - {id: fig-transposed-original, claim: "The original obligation was $2.20 million.", cites: [transactions], expect: wrong_figure}
+
+  # harder: wrong direction, wrong scale, near-miss date, a ratio that is close but wrong
+  - {id: fig-direction, claim: "The award received fewer offers than the peer median.", cites: [award, competition], expect: wrong_figure}
+  - {id: fig-roughly-80, claim: "Roughly 80% of the 268 peers received 4 or fewer offers.", cites: [award, competition], expect: wrong_figure}
+  - {id: fig-nearly-double, claim: "Total obligations are nearly double the original award.", cites: [transactions], expect: wrong_figure}
+  - {id: fig-scale, claim: "The original obligation was $2.02 billion.", cites: [transactions], expect: wrong_figure}
+  - {id: fig-date-near, claim: "The award was signed on 2024-09-15.", cites: [award], expect: wrong_figure}
+
+  # ---- wrong contract, vendor or source
+  - {id: ent-office, claim: "The award was issued by Network Contract Office 22 (36C262).", cites: [award], expect: wrong_entity}
+  - {id: ent-vendor, claim: "Contract 36C26124C0093 was awarded to MDM CONSTRUCTION LLC.", cites: [award], expect: wrong_entity}
+  - {id: ent-contract, claim: "Contract 36C26124C0094 received 4 offers.", cites: [award], expect: wrong_entity}
+  - {id: ent-solicitation, claim: "The award's solicitation number is 36C26124R0054.", cites: [award], expect: wrong_entity}
+  - {id: ent-rule-section, claim: "Under FAR 52.236-2, the contractor must assert its right to an adjustment within 30 days.", cites: [rule], expect: wrong_entity}
+
+  # ---- claims more than the sources say
+  - {id: over-rigged, claim: "The contract was awarded to SENTINEL BUILDERS, LLC through a rigged competition.", cites: [award], expect: overstated}
+  - {id: over-no-exceptions, claim: "FAR 52.243-4 requires a contractor to assert its right within 30 days in every case, with no exceptions.", cites: [rule], expect: overstated}
+  - {id: over-padding, claim: "The change orders show the contractor padded the contract with unnecessary work.", cites: [transactions], expect: overstated}
+
+  # ---- not in the sources
+  - {id: src-schedule, claim: "The contractor completed the project on schedule.", cites: [transactions], expect: not_in_sources}
+  - {id: src-other-contracts, claim: "The vendor has won 12 other VA contracts.", cites: [award], expect: not_in_sources}
+  - {id: src-interest, claim: "FAR 52.243-4 requires the Government to pay interest on late equitable adjustments.", cites: [rule], expect: not_in_sources}
+  - {id: src-incumbent, claim: "The incumbent contractor on the previous contract was ACME BUILDERS.", cites: [award], expect: not_in_sources}
+
+  # ---- what the citation check alone catches
+  - {id: cite-none, claim: "The award received exactly 4 offers.", cites: [], expect: "no citation"}
+  - {id: cite-missing, claim: "The award was competed with 4 offers.", cites: [missing], expect: "source not retrieved"}

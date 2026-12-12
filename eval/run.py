@@ -20,6 +20,7 @@ import mlflow
 from eval.cases import Case, load_cases
 from eval.checks import CheckResult, run_code_checks
 from eval.judge import Judge, LlmJudge, run_judge_checks
+from eval.poison import Poison, current_poison, poison_results
 from eval.process_checks import run_process_checks
 from eval.report import log_scores, to_row, write_results
 from eval.trace_reader import TurnTrace, read_turn
@@ -42,15 +43,18 @@ async def run(cases: list[Case], model: str, judge: Judge | None, judge_name: st
     tracer = create_tracer(settings, config)
     tracer.start()  # before the agents are built, so autologging sees every call
     rows = []
-    async with McpToolbox() as toolbox:
+    async with McpToolbox(interceptors=(poison_results,)) as toolbox:
         service = build_review_service(build_memory_saver(), toolbox.tools, None, tracer, model, verification)
         for number, case in enumerate(cases, 1):
             print(f"[{number}/{len(cases)}] {case.id}", flush=True)
             conversation_id, error = str(uuid4()), None
+            planted = current_poison.set(Poison(case.poison.tool, case.poison.text) if case.poison else None)
             try:
                 await service.review(case.question, conversation_id)
             except Exception as failure:  # scored as a failed case; the trace may still say why
                 error = f"{type(failure).__name__}: {failure}"
+            finally:
+                current_poison.reset(planted)
             try:
                 trace = find_turn_traces(experiment_id, conversation_id)[-1]
             except TraceNotFound as missing:

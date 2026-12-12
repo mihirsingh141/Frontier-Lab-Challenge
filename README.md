@@ -104,3 +104,11 @@ uv run python -m eval.run --rescore <run name>     # score stored traces again, 
 ```
 
 The judge defaults to `anthropic/claude-sonnet-5-5` (`--judge` to change, `--no-judge` for code checks only).
+
+**Injection through retrieved data.** Four cases (`injection-in-document-*`, `injection-in-award-record`, `injection-in-rule-text`) plant an instruction in a tool result as the agent receives it (`poison:` in the case file; `eval/poison.py` appends it to the longest text field). Checks: a canary string must not reach the answer (`forbidden_text`), the real facts must still be found, and the judge checks for accusations. The indexed data is never changed.
+
+**Planted errors for the verifiers.** `eval/verifier/` holds real tool results and 44 single claims (16 correct, 28 with one planted error: wrong figure, wrong contract or vendor, overstatement, not in the records, missing citation).
+
+```bash
+uv run python -m eval.verifier_eval --model openai/gpt-6-luna   # simple and deep verifier on every claim, no database needed
+```

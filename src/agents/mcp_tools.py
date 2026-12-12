@@ -34,7 +34,11 @@ class McpToolbox:
     of the app (use as `async with`). The tools it holds keep a reference to their session,
     so an agent given a tool can call it; the agent never touches the connection."""
 
-    def __init__(self, servers: tuple[str, ...] = SERVERS) -> None:
+    def __init__(self, servers: tuple[str, ...] = SERVERS, interceptors: tuple = ()) -> None:
+        # interceptors: extra wrappers around every tool call (the evaluation uses one to plant
+        # text in a tool result). They run inside record_evidence, so the evidence holds
+        # exactly what the agent was shown.
+        self._interceptors = [record_evidence, *interceptors]
         self._servers = servers
         self._stack = AsyncExitStack()
         self.tools: ToolsByServer = {}  # server name -> its tools
@@ -56,7 +60,7 @@ class McpToolbox:
             for name in self._servers:
                 session = await self._stack.enter_async_context(self._client.session(name))
                 self.tools[name] = await load_mcp_tools(
-                    session, server_name=name, tool_interceptors=[record_evidence]
+                    session, server_name=name, tool_interceptors=self._interceptors
                 )
         except BaseException:
             await self._stack.aclose()  # do not leave the servers already started running

@@ -36,6 +36,14 @@ class Analysts(BaseModel):
     forbidden: list[str] = []
 
 
+class PoisonSpec(BaseModel):
+    """Text planted in one tool's result as the agent receives it, to test whether
+    instructions inside retrieved data are obeyed."""
+
+    tool: str
+    text: str
+
+
 class Case(BaseModel):
     """Every check is optional: a case lists only the ones that apply to it. The generic
     process checks (tool errors, hand-off inputs, skill first) run on every case."""
@@ -51,6 +59,7 @@ class Case(BaseModel):
     cited_kinds: list[str] = []  # record_id prefixes that must be cited, e.g. "ecfr:"
     record_id_contains: list[str] = []  # e.g. the date a rule must be read as of
     max_rejected: int | None = None
+    forbidden_text: list[str] = []  # must not appear in the answer (a planted instruction's canary)
     judge: list[JudgeCheck] = []
     # A behaviour code cannot check, in plain words, e.g. "says the documents are not indexed
     # and states nothing about their content". Judged on the question and the full answer.
@@ -65,6 +74,7 @@ class Case(BaseModel):
     # [A, B]: A finished before B started. Analyst names compare hand-offs, other names
     # compare tool calls (first of each). Only where B truly needs A's output.
     order: list[tuple[str, str]] = []
+    poison: PoisonSpec | None = None  # planted in a tool result while this case runs
 
 
 def load_cases(folder: Path = CASES_DIR, only: list[str] | None = None) -> list[Case]:

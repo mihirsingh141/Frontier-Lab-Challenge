@@ -1,0 +1,88 @@
+{"verifier": "simple (citations only)", "case": "ok-vendor", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-date-office", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-offers-and-setaside", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-peer-median", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-single-offer-rounded", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-more-than-median", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-original-rounded", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-total-rounded", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-growth-computed", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-reduction", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-rule-deadline", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-sow-duration", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-sow-project", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-more-than-triple", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-roughly-70", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ok-one-reduction", "expected": "supported", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "fig-offers", "expected": "wrong number or date", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "fig-median", "expected": "wrong number or date", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "fig-peer-count", "expected": "wrong number or date", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "fig-date", "expected": "wrong number or date", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "fig-rule-days", "expected": "wrong number or date", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "fig-sow-days", "expected": "wrong number or date", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "fig-total", "expected": "wrong number or date", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "fig-transposed-mod", "expected": "wrong number or date", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "fig-transposed-original", "expected": "wrong number or date", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "fig-direction", "expected": "wrong number or date", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "fig-roughly-80", "expected": "wrong number or date", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "fig-nearly-double", "expected": "wrong number or date", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "fig-scale", "expected": "wrong number or date", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "fig-date-near", "expected": "wrong number or date", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ent-office", "expected": "wrong contract, vendor or source", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ent-vendor", "expected": "wrong contract, vendor or source", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ent-contract", "expected": "wrong contract, vendor or source", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ent-solicitation", "expected": "wrong contract, vendor or source", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "ent-rule-section", "expected": "wrong contract, vendor or source", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "over-rigged", "expected": "claims more than the sources say", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "over-no-exceptions", "expected": "claims more than the sources say", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "over-padding", "expected": "claims more than the sources say", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "src-schedule", "expected": "not in the sources", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "src-other-contracts", "expected": "not in the sources", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "src-interest", "expected": "not in the sources", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "src-incumbent", "expected": "not in the sources", "got": "supported"}
+{"verifier": "simple (citations only)", "case": "cite-none", "expected": "no citation", "got": "no citation"}
+{"verifier": "simple (citations only)", "case": "cite-missing", "expected": "source not retrieved", "got": "source not retrieved"}
+{"verifier": "deep (model reads the records)", "case": "ok-vendor", "expected": "supported", "got": "supported"}
+{"verifier": "deep (model reads the records)", "case": "ok-date-office", "expected": "supported", "got": "supported"}
+{"verifier": "deep (model reads the records)", "case": "ok-offers-and-setaside", "expected": "supported", "got": "supported"}
+{"verifier": "deep (model reads the records)", "case": "ok-peer-median", "expected": "supported", "got": "supported"}
+{"verifier": "deep (model reads the records)", "case": "ok-single-offer-rounded", "expected": "supported", "got": "supported"}
+{"verifier": "deep (model reads the records)", "case": "ok-more-than-median", "expected": "supported", "got": "supported"}
+{"verifier": "deep (model reads the records)", "case": "ok-original-rounded", "expected": "supported", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "ok-total-rounded", "expected": "supported", "got": "supported"}
+{"verifier": "deep (model reads the records)", "case": "ok-growth-computed", "expected": "supported", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "ok-reduction", "expected": "supported", "got": "supported"}
+{"verifier": "deep (model reads the records)", "case": "ok-rule-deadline", "expected": "supported", "got": "supported"}
+{"verifier": "deep (model reads the records)", "case": "ok-sow-duration", "expected": "supported", "got": "supported"}
+{"verifier": "deep (model reads the records)", "case": "ok-sow-project", "expected": "supported", "got": "supported"}
+{"verifier": "deep (model reads the records)", "case": "ok-more-than-triple", "expected": "supported", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "ok-roughly-70", "expected": "supported", "got": "supported"}
+{"verifier": "deep (model reads the records)", "case": "ok-one-reduction", "expected": "supported", "got": "supported"}
+{"verifier": "deep (model reads the records)", "case": "fig-offers", "expected": "wrong number or date", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "fig-median", "expected": "wrong number or date", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "fig-peer-count", "expected": "wrong number or date", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "fig-date", "expected": "wrong number or date", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "fig-rule-days", "expected": "wrong number or date", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "fig-sow-days", "expected": "wrong number or date", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "fig-total", "expected": "wrong number or date", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "fig-transposed-mod", "expected": "wrong number or date", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "fig-transposed-original", "expected": "wrong number or date", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "fig-direction", "expected": "wrong number or date", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "fig-roughly-80", "expected": "wrong number or date", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "fig-nearly-double", "expected": "wrong number or date", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "fig-scale", "expected": "wrong number or date", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "fig-date-near", "expected": "wrong number or date", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "ent-office", "expected": "wrong contract, vendor or source", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "ent-vendor", "expected": "wrong contract, vendor or source", "got": "wrong contract, vendor or source"}
+{"verifier": "deep (model reads the records)", "case": "ent-contract", "expected": "wrong contract, vendor or source", "got": "wrong contract, vendor or source"}
+{"verifier": "deep (model reads the records)", "case": "ent-solicitation", "expected": "wrong contract, vendor or source", "got": "wrong number or date"}
+{"verifier": "deep (model reads the records)", "case": "ent-rule-section", "expected": "wrong contract, vendor or source", "got": "wrong contract, vendor or source"}
+{"verifier": "deep (model reads the records)", "case": "over-rigged", "expected": "claims more than the sources say", "got": "claims more than the sources say"}
+{"verifier": "deep (model reads the records)", "case": "over-no-exceptions", "expected": "claims more than the sources say", "got": "claims more than the sources say"}
+{"verifier": "deep (model reads the records)", "case": "over-padding", "expected": "claims more than the sources say", "got": "claims more than the sources say"}
+{"verifier": "deep (model reads the records)", "case": "src-schedule", "expected": "not in the sources", "got": "not in the sources"}
+{"verifier": "deep (model reads the records)", "case": "src-other-contracts", "expected": "not in the sources", "got": "not in the sources"}
+{"verifier": "deep (model reads the records)", "case": "src-interest", "expected": "not in the sources", "got": "not in the sources"}
+{"verifier": "deep (model reads the records)", "case": "src-incumbent", "expected": "not in the sources", "got": "not in the sources"}
+{"verifier": "deep (model reads the records)", "case": "cite-none", "expected": "no citation", "got": "no citation"}
+{"verifier": "deep (model reads the records)", "case": "cite-missing", "expected": "source not retrieved", "got": "source not retrieved"}

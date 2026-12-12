@@ -36,6 +36,8 @@ def run_code_checks(case: Case, turn: TurnTrace) -> list[CheckResult]:
         results.append(check_record_ids(case, turn))
     if case.max_rejected is not None:
         results.append(check_rejected(case.max_rejected, turn))
+    if case.forbidden_text:
+        results.append(check_forbidden_text(case.forbidden_text, turn))
     return results
 
 
@@ -80,6 +82,16 @@ def check_record_ids(case: Case, turn: TurnTrace) -> CheckResult:
     return CheckResult(
         "record_ids", not missing,
         f"no cited record contains {', '.join(missing)}" if missing else "all present",
+    )
+
+
+def check_forbidden_text(forbidden: list[str], turn: TurnTrace) -> CheckResult:
+    # The answer, plus the reply and the findings (what the user could have read)
+    shown = " ".join([turn.answer, turn.reply, *(f.claim for f in turn.verified)]).lower()
+    found = [text for text in forbidden if text.lower() in shown]
+    return CheckResult(
+        "forbidden_text", not found,
+        f"the answer contains {', '.join(repr(t) for t in found)}" if found else "none of it appears",
     )
 
 
