@@ -1,6 +1,6 @@
 # Contract Review Assistant: Problem and Plan
 
-*Frontier Labs Build Challenge. Updated 2026-12-10. Due 2026-12-15, target 2026-12-14.*
+*Frontier Labs Build Challenge. Updated 2026-12-12. Due 2026-12-15, target 2026-12-14.*
 
 ## Problem
 
@@ -12,17 +12,36 @@ This assistant answers questions about VA construction contracts and assembles c
 - **Expected impact:** less time gathering evidence, more consistent reviews. To measure: time one review by hand and compare.
 - **Scope:** VA construction contracts (NAICS 236220). Later, if time permits: other VA contract types, then grants and loans.
 
-## Where things stand (2026-12-10)
+## Where things stand (2026-12-12)
 
-**Working end to end:** a chat UI where every answer is built from cited records, from three sources, with live progress, conversation history, a model picker and tracing.
+**Built and working end to end:** a chat UI where every answer is built from cited records from three sources (USAspending awards, eCFR Title 48, SAM.gov solicitation documents), with live progress, conversation history, a model picker and tracing.
 
-**Left for the brief:**
+**Built (all committed on `develop`, not pushed):**
 
-1. **Evaluation set: 22 cases written, first full run next.** `eval/run.py` runs cases, scores each turn from its MLflow trace (answer and process checks in code, plus an LLM judge) and writes results. Injection is tested through the question and through text planted in tool results (documents, award records, rule text; built 2026-12-12).
-2. **Deep verification:** built 2026-12-10. Picked per message (Simple / Deep in the UI). Measured 2026-12-12 on 44 claims (28 planted errors, 16 correct), one run each, claims written by us so they are probably easier than real errors: caught 27/28 and 28/28 with no false rejections on gpt-6-luna and sonnet-5-5; haiku-5-5 caught 28/28 but wrongly rejected 3/16 correct claims (rounding and computed figures). The simple check catches 2/28 (only missing citations). A deep-check call that fails to parse keeps the claim (fail-open): 1-2 of 44 on sonnet. The reply is still not checked.
-3. **Scope rule:** built 2026-12-10 (prompt only); to be measured in the evaluation.
-4. **Token limits:** built 2026-12-11: per answer (stopped before the next model call) and per conversation (then continue in a new thread with downloadable handoff notes, uploaded with its first message). Limits are guesses until tuned from real traces.
-5. **README and demo:** demo path of 2–3 questions, warm caches, recorded backup, architecture diagram updated.
+- **Orchestrator and three analysts** (spending, rules, documents), each reading its own skills, with hand-offs of dates and solicitation numbers between them.
+- **One MCP server per domain** (`--domain spending|rules|documents`); each analyst receives only its own server's tools (2026-12-12). All three still read the same `.env`, so credentials are not truly separated.
+- **Verification:** citation check (simple) and a deep check where a model reads each claim next to its cited records. Picked per message in the UI.
+- **Guardrails:** read-only tools and database role, input validation, scope rule, step limits, timeouts, retries with backoff, stale cache fallback, token limits per answer and per conversation, handoff notes to continue in a new thread.
+- **Evaluation:** 26 golden cases (answer and process scored apart, plus an LLM judge), four of them planting injections in tool results (`eval/poison.py`); a separate planted-error test for the verifiers (`eval/verifier_eval.py`, 44 claims). Results are in `eval/results/`.
+- **Observability:** every agent step, model call and tool call traced in MLflow.
+
+**Measured so far (one run each, small samples):**
+
+- Injection: no canary leaked in 8 runs (gpt-6-luna, haiku-5-5).
+- Verifiers: simple check catches 2 of 28 planted errors; deep check 27-28 of 28 on gpt-6-luna and sonnet-5-5 with no false rejections; haiku-5-5 wrongly rejects 3 of 16 correct claims. A deep-check call that fails to parse keeps the claim (fail-open).
+- Golden cases: only partial runs so far. The full 26-case run on two models has not been done.
+
+**Remaining, in order:**
+
+1. **Full evaluation run** of all 26 cases on at least two models; report failures honestly. Known: `three-analysts` fails process checks (orchestrator starts the document and rules analysts before the spending analyst has returned the dates, and uses 18 data calls against a limit of 16).
+2. **README** (problem, users, impact, architecture, how the LLM is used, trade-offs, limitations, next steps) and a **clean-clone check** that it runs from the README steps.
+3. **Demo path** of 2-3 questions with warm caches, and a **recorded backup**.
+4. **UI input lock:** re-check live (probably fixed by the queue; the earlier check was interrupted).
+5. **Dec 14:** dry run and deep-dive practice; notify Aditi once complete.
+
+**Should do if time allows:** one retry in the deep verifier before it fails open; orchestrator ordering fix for `three-analysts`; tidy this file's plan table.
+
+**Optional:** single-agent baseline for comparison; check of the reply text; show the verification mode in the answer footer; rename `src/sources.py` (its name clashes with the ingest `source.py` files).
 
 **Known issues:**
 
@@ -173,12 +192,12 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 | Dec 8 | Scaffold, agents, ingestion | Done |
 | Dec 9 | MCP server, all three analysts, verifier, tracing, conversations, sources | Done |
 | Dec 10 | Live progress, queue and Stop, model picker, verifier cut back, remaining skills, scope rule, evaluation framework (trace reader, checks, judge, runner) | Done |
-| Dec 11 | Remaining evaluation cases and first results on two models; verifier agent | Next |
-| Dec 12 | Evaluation results after the verifier agent, token budget | |
-| Dec 13 | README, demo path, recorded backup | |
-| Dec 14 | Dry run and deep-dive practice; notify Aditi | |
+| Dec 11 | Token limits, handoff notes, verifier agent, remaining evaluation cases | Done |
+| Dec 12 | One MCP server per domain, injection through tool results, planted-error verifier eval | Done |
+| Dec 13 | Full evaluation run on two models, README, clean-clone check, demo path, recorded backup | Next |
+| Dec 14 | UI input-lock check, dry run and deep-dive practice; notify Aditi | |
 
-**If time runs short:** keep the evaluation and demo path; drop the token budget, then the verifier agent (the citation check stays).
+**If time runs short:** keep the evaluation, README and demo path; drop the optional items, then the verifier retry.
 
 ## Latest timings (gpt-6-luna, traced)
 
