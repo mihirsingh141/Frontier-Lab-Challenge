@@ -1,9 +1,13 @@
-"""The MCP server: read-only tools, run as a subprocess by the agent's MCP client.
+"""The MCP servers: read-only tools, one server per domain, each run as its own subprocess by
+the agent's MCP client (python -m src.mcp_server --domain spending|rules|documents).
 
 Tool descriptions are what the model reads to choose a tool, so they say what each
 returns and when to prefer it.
 """
 
+
+import argparse
+from collections.abc import Callable
 
 import httpx
 from mcp.server.fastmcp import FastMCP
@@ -30,21 +34,19 @@ from src.utils.logging_setup import configure_logging
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=True)
 
 
-def build_server(
-    awards: AwardService, sql: SqlService, rules: RulesService, documents: DocumentService
-) -> FastMCP:
-    """Services are passed in (not built here) so tests can use fakes."""
-    server = FastMCP("contract-review")
+def guarded(call):
+    # Errors become short messages the model can act on, never stack traces
+    try:
+        return call()
+    except ToolInputError as error:
+        raise ValueError(str(error)) from error
+    except ApiError as error:
+        raise ValueError(f"The data source is unavailable right now ({error}). Try again later.") from error
 
-    def guarded(call):
-        # Errors become short messages the model can act on, never stack traces
-        try:
-            return call()
-        except ToolInputError as error:
-            raise ValueError(str(error)) from error
-        except ApiError as error:
-            raise ValueError(f"The data source is unavailable right now ({error}). Try again later.") from error
 
+# Each register_* function adds one domain's tools. Services are passed in (not built here)
+# so tests can use fakes.
+def register_spending_tools(server: FastMCP, awards: AwardService, sql: SqlService) -> None:
     @server.tool(annotations=READ_ONLY)
     def get_award(award_id: str) -> dict:
         """Get the key facts of one federal contract award live from USAspending: vendor, dates,
@@ -77,6 +79,8 @@ def build_server(
         compared within a similar size band. Cite the returned record_id for any claim."""
         return guarded(lambda: sql.execute(query))
 
+
+def register_rules_tools(server: FastMCP, rules: RulesService) -> None:
     @server.tool(annotations=READ_ONLY)
     def search_rules(query: str, rulebook: str | None = None) -> dict:
         """Find sections of the federal acquisition regulations (Title 48) that match a question
@@ -96,6 +100,8 @@ def build_server(
         Cite the returned record_id for any claim about what the regulation says."""
         return guarded(lambda: rules.get_rule(section, as_of))
 
+
+def register_document_tools(server: FastMCP, documents: DocumentService) -> None:
     @server.tool(annotations=READ_ONLY)
     def list_documents(solicitation_number: str) -> dict:
         """List the files in one solicitation's bid package from SAM.gov: file name, document
@@ -125,39 +131,63 @@ def build_server(
         Cite the returned record_id for any claim about what the document says."""
         return guarded(lambda: documents.read_pages(solicitation_number, file_name, first_page, last_page))
 
+
+def api_client(config: AppConfig, base_url: str) -> JsonApiClient:
+    options = config.ingestion
+    return JsonApiClient(
+        httpx.Client(base_url=base_url, timeout=options.timeout_seconds),
+        RateLimiter(options.requests_per_second),
+        options.max_retries,
+    )
+
+
+# Each server builds only what its own tools need. A server that does not use the database
+# never opens it.
+def build_spending_server(app_settings: Settings, config: AppConfig) -> FastMCP:
+    backend = create_backend(app_settings, config)
+    backend.initialize()
+    awards = AwardService(USAspendingSource(api_client(config, config.ingestion.base_url)), backend.cache(), config.tools)
+    sql = SqlService(backend.read_only_sql(), config.tools)
+    server = FastMCP("contract-review-spending")
+    register_spending_tools(server, awards, sql)
     return server
 
 
-def build_default_server(app_settings: Settings, config: AppConfig) -> FastMCP:
-    options = config.ingestion
-    api = JsonApiClient(
-        httpx.Client(base_url=options.base_url, timeout=options.timeout_seconds),
-        RateLimiter(options.requests_per_second),
-        options.max_retries,
-    )
+def build_rules_server(app_settings: Settings, config: AppConfig) -> FastMCP:
     backend = create_backend(app_settings, config)
-    backend.initialize()
-    awards = AwardService(USAspendingSource(api), backend.cache(), config.tools)
-    sql = SqlService(backend.read_only_sql(), config.tools)
-    ecfr = JsonApiClient(
-        httpx.Client(base_url=config.tools.ecfr_base_url, timeout=options.timeout_seconds),
-        RateLimiter(options.requests_per_second),
-        options.max_retries,
-    )
+    backend.initialize()  # the rules are cached in the database too
     index = HybridRuleIndex(
         create_lexical_store(app_settings, config), create_vector_store(app_settings, config),
         create_embedder(app_settings, config), config.rules_search,
     )
-    rules = RulesService(EcfrSource(ecfr), index, backend.cache(), config.tools)
+    ecfr = EcfrSource(api_client(config, config.tools.ecfr_base_url))
+    server = FastMCP("contract-review-rules")
+    register_rules_tools(server, RulesService(ecfr, index, backend.cache(), config.tools))
+    return server
+
+
+def build_documents_server(app_settings: Settings, config: AppConfig) -> FastMCP:
     library = HybridDocumentLibrary(
         create_lexical_store(app_settings, config, config.documents.lexical_index),
         create_vector_store(app_settings, config, config.documents.vector_index),
         create_embedder(app_settings, config), config.rules_search.rrf_k,
     )
-    documents = DocumentService(library, config.tools)
-    return build_server(awards, sql, rules, documents)
+    server = FastMCP("contract-review-documents")
+    register_document_tools(server, DocumentService(library, config.tools))
+    return server
+
+
+# Adding a domain means adding a builder here, not changing the others
+SERVERS: dict[str, Callable[[Settings, AppConfig], FastMCP]] = {
+    "spending": build_spending_server,
+    "rules": build_rules_server,
+    "documents": build_documents_server,
+}
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Run one MCP server over stdio.")
+    parser.add_argument("--domain", choices=sorted(SERVERS), required=True)
+    domain = parser.parse_args().domain
     configure_logging()  # to stderr: stdout carries the MCP protocol
-    build_default_server(settings, load_app_config()).run()  # stdio transport
+    SERVERS[domain](settings, load_app_config()).run()  # stdio transport

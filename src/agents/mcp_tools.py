@@ -25,30 +25,42 @@ async def record_evidence(request: MCPToolCallRequest, handler):
     return result
 
 
+SERVERS = ("spending", "rules", "documents")  # python -m src.mcp_server --domain <name>
+ToolsByServer = dict[str, list[BaseTool]]
+
+
 class McpToolbox:
-    """Keeps one server subprocess alive for the life of the app (use as `async with`)."""
+    """Starts one MCP server subprocess per domain and keeps each session open for the life
+    of the app (use as `async with`). The tools it holds keep a reference to their session,
+    so an agent given a tool can call it; the agent never touches the connection."""
 
-    SERVER = "contract-review"
-
-    def __init__(self) -> None:
+    def __init__(self, servers: tuple[str, ...] = SERVERS) -> None:
+        self._servers = servers
         self._stack = AsyncExitStack()
-        self.tools: list[BaseTool] = []
-
-    async def __aenter__(self) -> "McpToolbox":
-        client = MultiServerMCPClient({
-            self.SERVER: {
+        self.tools: ToolsByServer = {}  # server name -> its tools
+        self._client = MultiServerMCPClient({
+            name: {
                 "transport": "stdio",
                 "command": sys.executable,
-                "args": ["-m", "src.mcp_server"],
+                "args": ["-m", "src.mcp_server", "--domain", name],
                 "cwd": str(PROJECT_ROOT),  # so the server finds config/ and .env
             }
+            for name in servers
         })
-        # One session = one subprocess, reused by every call (a session per call would
-        # restart the server each time)
-        session = await self._stack.enter_async_context(client.session(self.SERVER))
-        self.tools = await load_mcp_tools(
-            session, server_name=self.SERVER, tool_interceptors=[record_evidence]
-        )
+
+    async def __aenter__(self) -> "McpToolbox":
+        try:
+            # One at a time: a server may set up the database as it starts, and two doing
+            # that together could collide. One session per server = one subprocess, reused by
+            # every call (a session per call would restart the server each time).
+            for name in self._servers:
+                session = await self._stack.enter_async_context(self._client.session(name))
+                self.tools[name] = await load_mcp_tools(
+                    session, server_name=name, tool_interceptors=[record_evidence]
+                )
+        except BaseException:
+            await self._stack.aclose()  # do not leave the servers already started running
+            raise
         return self
 
     async def __aexit__(self, *exc_info) -> None:

@@ -57,7 +57,7 @@ class DeepAgentOrchestrator(Orchestrator):
         summarize_at_tokens: int = 60_000,
         keep_messages: int = 10,
         remember: bool = True,
-        tools: list[BaseTool] | None = None,
+        tools: dict[str, list[BaseTool]] | None = None,
         use_skills: bool = False,
     ) -> None:
         restrict_default_tools(registered_providers())

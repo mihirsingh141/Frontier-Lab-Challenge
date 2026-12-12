@@ -159,7 +159,7 @@ class ReviewService:
 
 def build_review_service(
     checkpointer: BaseCheckpointSaver,
-    tools: list[BaseTool] | None = None,
+    tools: dict[str, list[BaseTool]] | None = None,  # MCP tools by server name
     conversations: ConversationStore | None = None,
     tracer: BaseTracer | None = None,
     choice: str | None = None,

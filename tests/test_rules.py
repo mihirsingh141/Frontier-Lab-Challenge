@@ -252,9 +252,14 @@ def test_indexer_embeds_heading_with_text_and_survives_a_bad_part():
 
 def test_each_analyst_gets_only_its_own_tools():
     from types import SimpleNamespace
-    tools = [SimpleNamespace(name=n) for n in
-             ["get_award", "get_award_transactions", "execute_sql", "search_rules", "get_rule",
-              "list_documents", "search_documents", "read_document_pages"]]
+    def named(*names):
+        return [SimpleNamespace(name=n) for n in names]
+
+    tools = {
+        "spending": named("get_award", "get_award_transactions", "execute_sql"),
+        "rules": named("search_rules", "get_rule"),
+        "documents": named("list_documents", "search_documents", "read_document_pages"),
+    }
     agents = {a["name"]: a for a in build_subagents(model=None, tools=tools, use_skills=True)}
     assert {t.name for t in agents["spending-analyst"]["tools"]} == {"get_award", "get_award_transactions", "execute_sql"}
     assert {t.name for t in agents["rules-analyst"]["tools"]} == {"search_rules", "get_rule"}

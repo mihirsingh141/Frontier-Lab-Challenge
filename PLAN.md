@@ -48,13 +48,12 @@ Streamlit UI  --HTTP (JSON lines)-->  FastAPI
                                         v
                     review graph:  Orchestrator  ->  Verifier (simple: code; deep: code + model)  ->  Report
                                         |               ^ one retry with the reasons
-                                        |-- Spending analyst
-                                        |-- Document analyst
-                                        |-- Rules analyst
+                                        |-- Spending analyst  -- MCP server "spending" (3 tools)
+                                        |-- Document analyst  -- MCP server "documents" (3 tools)
+                                        |-- Rules analyst     -- MCP server "rules" (2 tools)
                                         v
-                       MCP server (stdio subprocess, 8 read-only tools)
-                                        |
-   USAspending API (cached) | Postgres baseline (read-only role) | OpenSearch: rules + documents | eCFR
+   (one stdio subprocess per server, all read-only)
+   USAspending API (cached) + Postgres baseline (read-only role) | OpenSearch: documents | OpenSearch + eCFR: rules
 ```
 
 - **Orchestrator:** a Deep Agent. It only delegates (`task` tool) and writes findings; it has no data tools. It asks the spending analyst for values other analysts need (solicitation number, signing date) and re-delegates when an analyst reports a gap another can fill. Independent tasks run in parallel.
@@ -64,7 +63,9 @@ Streamlit UI  --HTTP (JSON lines)-->  FastAPI
 - **Evidence:** every tool result is recorded per turn (and kept across the conversation), so the agent cannot alter what the verifier checks against.
 - **Model:** picked per message in the UI from a list in `config.yaml` (OpenAI and Anthropic); one model runs every agent in a turn; a conversation can switch model.
 
-### Tools (MCP server)
+### Tools (three MCP servers, one per analyst)
+
+Each server is its own subprocess (`python -m src.mcp_server --domain spending|rules|documents`) that builds only the services its tools need. The API starts all three and keeps one session open per server; an analyst is handed the tools of its own server only (`SERVERS_BY_AGENT` in `subagents.py`).
 
 | Tool | Source | Status |
 |---|---|---|

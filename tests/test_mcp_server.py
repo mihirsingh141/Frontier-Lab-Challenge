@@ -115,13 +115,12 @@ def test_sql_service_checks_start_and_wraps_results():
 @pytest.mark.skipif(not os.getenv("TEST_POSTGRES"), reason="needs the database (TEST_POSTGRES=1)")
 def test_real_subprocess_lists_and_calls_tools():
     async def go():
-        params = StdioServerParameters(command=sys.executable, args=["-m", "src.mcp_server"],
+        params = StdioServerParameters(command=sys.executable, args=["-m", "src.mcp_server", "--domain", "spending"],
                                        env={**os.environ})
         async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
             await session.initialize()
             tools = {t.name: t for t in (await session.list_tools()).tools}
-            assert set(tools) == {"get_award", "get_award_transactions", "execute_sql", "search_rules", "get_rule",
-                                  "list_documents", "search_documents", "read_document_pages"}
+            assert set(tools) == {"get_award", "get_award_transactions", "execute_sql"}  # only its own domain
             assert all(t.annotations.readOnlyHint for t in tools.values())
             ok = await session.call_tool("execute_sql", {"query": "SELECT count(*) AS n FROM agent.awards"})
             bad = await session.call_tool("execute_sql", {"query": "DELETE FROM agent.awards"})
@@ -129,3 +128,27 @@ def test_real_subprocess_lists_and_calls_tools():
     ok, bad = asyncio.run(go())
     assert not ok.isError and json.loads(ok.content[0].text)["rows"][0]["n"] > 1000
     assert bad.isError
+
+
+def test_each_server_registers_only_its_own_domains_tools():
+    from mcp.server.fastmcp import FastMCP
+
+    from src.mcp_server.server import register_document_tools, register_rules_tools, register_spending_tools
+
+    async def names(register, *services):
+        server = FastMCP("test")
+        register(server, *services)
+        return {t.name for t in await server.list_tools()}
+
+    assert asyncio.run(names(register_spending_tools, None, None)) == {"get_award", "get_award_transactions", "execute_sql"}
+    assert asyncio.run(names(register_rules_tools, None)) == {"search_rules", "get_rule"}
+    assert asyncio.run(names(register_document_tools, None)) == {"list_documents", "search_documents", "read_document_pages"}
+
+
+def test_the_client_and_the_server_agree_on_the_domains():
+    from src.agents.mcp_tools import SERVERS as client_servers
+    from src.agents.subagents import SERVERS_BY_AGENT
+    from src.mcp_server.server import SERVERS as server_builders
+
+    assert set(client_servers) == set(server_builders)
+    assert {s for servers in SERVERS_BY_AGENT.values() for s in servers} <= set(server_builders)

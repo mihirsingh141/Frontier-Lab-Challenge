@@ -6,11 +6,13 @@ from src.agents import prompts
 from src.models import AnalystReport
 
 
-# Least privilege: each analyst gets only these tools and its own skill folder
-TOOLS_BY_AGENT = {
-    "spending-analyst": {"get_award", "get_award_transactions", "execute_sql"},
-    "rules-analyst": {"search_rules", "get_rule"},
-    "document-analyst": {"list_documents", "search_documents", "read_document_pages"},
+# Least privilege: each analyst gets the tools of its own MCP server(s) and its own skill
+# folder. Which tools a server offers is decided in src/mcp_server; which servers an analyst
+# may use is decided here.
+SERVERS_BY_AGENT = {
+    "spending-analyst": ["spending"],
+    "rules-analyst": ["rules"],
+    "document-analyst": ["documents"],
 }
 SKILLS_BY_AGENT = {
     "spending-analyst": "/spending/",
@@ -20,7 +22,7 @@ SKILLS_BY_AGENT = {
 
 
 def build_subagents(
-    model: BaseChatModel, tools: list[BaseTool] | None = None, use_skills: bool = False
+    model: BaseChatModel, tools: dict[str, list[BaseTool]] | None = None, use_skills: bool = False
 ) -> list[SubAgent]:
     """Agents are split by the tools and context they need."""
     definitions = [
@@ -48,7 +50,7 @@ def build_subagents(
             system_prompt=system_prompt,
             model=model,
             # Explicit: an omitted list would inherit the orchestrator's tools
-            tools=[t for t in tools or [] if t.name in TOOLS_BY_AGENT.get(name, set())],
+            tools=[t for server in SERVERS_BY_AGENT.get(name, []) for t in (tools or {}).get(server, [])],
             # Short structured facts instead of a free-text report; Deep Agents passes the
             # JSON back to the orchestrator as the task tool's result
             response_format=AnalystReport,

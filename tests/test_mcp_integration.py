@@ -44,9 +44,12 @@ def test_toolbox_tools_record_evidence_through_one_subprocess():
         token = current_recorder.set(recorder)
         try:
             async with McpToolbox() as box:
-                tools = {t.name: t for t in box.tools}
-                assert set(tools) == {"get_award", "get_award_transactions", "execute_sql", "search_rules", "get_rule",
-                                      "list_documents", "search_documents", "read_document_pages"}
+                assert {s: {t.name for t in ts} for s, ts in box.tools.items()} == {
+                    "spending": {"get_award", "get_award_transactions", "execute_sql"},
+                    "rules": {"search_rules", "get_rule"},
+                    "documents": {"list_documents", "search_documents", "read_document_pages"},
+                }
+                tools = {t.name: t for t in box.tools["spending"]}
                 await tools["execute_sql"].ainvoke({"query": "SELECT count(*) AS n FROM agent.awards"})
                 await tools["execute_sql"].ainvoke({"query": "DELETE FROM agent.awards"})
         finally:
