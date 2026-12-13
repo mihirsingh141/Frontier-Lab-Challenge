@@ -7,14 +7,16 @@
 <style>
   :root { --ink:#16202e; --muted:#5a6678; --line:#d5dbe5; --bg:#f7f8fa; --card:#fff; --accent:#1f4e8c; --soft:#e8eff9; --good:#1d6b4f; --warn:#8a5a00; }
   * { box-sizing:border-box; margin:0; padding:0; }
-  body { font:20px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
-  section { display:none; min-height:100vh; padding:5vh 7vw 9vh; flex-direction:column; justify-content:center; }
-  section.on { display:flex; }
-  h1 { font-size:52px; line-height:1.1; color:var(--accent); }
-  h2 { font-size:36px; margin-bottom:28px; color:var(--accent); }
-  h3 { font-size:20px; margin-bottom:6px; }
-  p.lead { font-size:26px; color:var(--muted); margin-top:16px; max-width:900px; }
-  ul { padding-left:22px; max-width:1000px; } li { margin:10px 0; }
+  html { scroll-behavior:smooth; scroll-padding-top:64px; }
+  body { font:17px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:980px; margin:0 auto; padding:0 24px 80px; }
+  header { padding:72px 0 40px; }
+  section { padding:44px 0; border-top:1px solid var(--line); }
+  h1 { font-size:42px; line-height:1.15; color:var(--accent); }
+  h2 { font-size:27px; margin-bottom:20px; color:var(--accent); }
+  h3 { font-size:18px; margin-bottom:6px; }
+  p.lead { font-size:21px; color:var(--muted); margin-top:16px; max-width:900px; }
+  ul { padding-left:22px; } li { margin:10px 0; }
   .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
   .two { grid-template-columns:repeat(2,1fr); }
   .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px; }
@@ -22,10 +24,10 @@
   table { border-collapse:collapse; background:var(--card); font-size:17px; width:100%; }
   th, td { text-align:left; padding:10px 14px; border:1px solid var(--line); vertical-align:top; }
   th { background:var(--soft); }
-  q { display:block; font-size:22px; margin:10px 0; quotes:"\201C" "\201D"; }
+  q { display:block; font-size:19px; margin:10px 0; quotes:"\201C" "\201D"; }
   .note { font-size:16px; color:var(--muted); margin-top:18px; }
   .tag { display:inline-block; font-size:14px; background:var(--soft); color:var(--accent); border-radius:20px; padding:2px 12px; margin-bottom:10px; }
-  svg { width:100%; max-width:1150px; max-height:68vh; height:auto; align-self:center; }
+  svg { width:100%; height:auto; display:block; }
   svg text { font:15px -apple-system, "Segoe UI", Roboto, sans-serif; fill:var(--ink); }
   svg .h { font-weight:600; } svg .s { font-size:12.5px; fill:var(--muted); }
   svg rect { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
@@ -36,20 +38,25 @@
   .track { position:relative; height:34px; background:var(--card); border:1px solid var(--line); border-radius:6px; }
   .bar { position:absolute; top:3px; bottom:3px; background:var(--accent); color:#fff; border-radius:4px; font-size:13px; padding:0 8px; display:flex; align-items:center; white-space:nowrap; overflow:hidden; }
   .bar.alt { background:var(--good); } .bar.check { background:var(--warn); }
-  nav { position:fixed; bottom:14px; right:20px; font-size:14px; color:var(--muted); display:flex; gap:10px; align-items:center; }
-  nav button { font:inherit; border:1px solid var(--line); background:var(--card); border-radius:6px; padding:4px 12px; cursor:pointer; }
-  @media print { section { display:flex !important; page-break-after:always; } nav { display:none; } }
+  nav { position:sticky; top:0; z-index:1; background:var(--bg); border-bottom:1px solid var(--line); }
+  nav div { max-width:980px; margin:0 auto; padding:12px 24px; display:flex; flex-wrap:wrap; gap:6px 18px; font-size:14px; }
+  nav a { color:var(--muted); text-decoration:none; } nav a:hover { color:var(--accent); }
+  code { font-size:.9em; }
+  @media (max-width:760px) { .grid, .grid.two { grid-template-columns:1fr; } .lane { grid-template-columns:110px 1fr; font-size:14px; } }
 </style>
 </head>
 <body>
 
-<section>
+<nav><div><a href="#problem">Problem</a><a href="#users">Users and impact</a><a href="#solution">Solution</a><a href="#demo">Demo</a><a href="#architecture">Architecture</a><a href="#design">Agentic design</a><a href="#mcp">MCP and skills</a><a href="#llm">LLM use</a><a href="#evaluation">Evaluation</a><a href="#next">Limits and next</a></div></nav>
+<main>
+
+<header>
   <h1>Contract Review Assistant</h1>
   <p class="lead">Ask about a VA construction contract and get an answer where every claim cites a record, checked before you see it.</p>
   <p class="note">Frontier Labs Build Challenge &middot; Python, LangGraph, MCP, Postgres, OpenSearch &middot; public data only</p>
-</section>
+</header>
 
-<section>
+<section id="problem">
   <h2>The problem</h2>
   <div class="grid">
     <div class="card"><h3>Too many awards</h3><p>Reviewers cannot examine every contract closely, so it is hard to know which ones deserve a second look.</p></div>
@@ -58,7 +65,7 @@
   </div>
 </section>
 
-<section>
+<section id="users">
   <h2>Users and expected impact</h2>
   <div class="grid two">
     <div class="card"><h3>Users (assumption)</h3><p>VA contracting officials and analysts on acquisition oversight teams.</p></div>
@@ -69,7 +76,7 @@
   </div>
 </section>
 
-<section>
+<section id="solution">
   <h2>The solution</h2>
   <div class="grid two">
     <div class="card"><h3>It does</h3><ul>
@@ -85,7 +92,7 @@
   <p class="note">Data: 1,615 VA awards signed FY2022&ndash;2024 (general building and HVAC) &middot; all of 48 CFR (FAR and agency supplements) &middot; 4 solicitation packages downloaded by hand from SAM.gov</p>
 </section>
 
-<section>
+<section id="demo">
   <span class="tag">Live demo</span>
   <h2>Two questions</h2>
   <div class="card"><h3>Simple: one analyst, about 16 s</h3>
@@ -94,7 +101,7 @@
     <q>Give me a review brief on contract 36C26124C0093: how its cost growth and number of offers compare with similar awards, what its solicitation said about the scope of work and schedule, and which FAR clause governed changes to the contract when it was signed.</q></div>
 </section>
 
-<section>
+<section id="architecture">
   <h2>Architecture</h2>
   <svg viewBox="0 0 1150 560" role="img" aria-label="Architecture: UI, API, review graph, three analysts, three MCP servers and their data">
     <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5a6678"/></marker></defs>
@@ -123,7 +130,7 @@
   <p class="note">Every tool result is recorded as evidence by code. Every model and tool call is traced in MLflow.</p>
 </section>
 
-<section>
+<section id="design">
   <h2>Agentic design: one real run of the brief</h2>
   <!-- positions are seconds out of 80, from the run on 2026-12-13 (gpt-6-luna, simple verification) -->
   <div class="lane"><b>Spending analyst</b><div class="track"><div class="bar" style="left:1%;width:25%">vendor, growth, peers</div><div class="bar" style="left:73%;width:10%">gap</div></div></div>
@@ -139,7 +146,7 @@
   <p class="note">Caveat: the order is a prompt instruction. In a second run it started all three at once and had to call two of them again.</p>
 </section>
 
-<section>
+<section id="mcp">
   <h2>Why MCP and skills</h2>
   <div class="grid two">
     <div class="card"><h3>One MCP server per domain</h3><ul>
@@ -153,7 +160,7 @@
   </div>
 </section>
 
-<section>
+<section id="llm">
   <h2>How the LLM is used, and how it is kept honest</h2>
   <table>
     <tr><th>The model</th><th>Code and SQL</th></tr>
@@ -169,7 +176,7 @@
   <p class="note">Simple mode checks that sources exist, not that they support the claim. Deep mode does. The reply text around the claims is not checked in either.</p>
 </section>
 
-<section>
+<section id="evaluation">
   <h2>Evaluation</h2>
   <table>
     <tr><th>Verifier, on 44 claims (28 with a planted error)</th><th>Errors caught</th><th>Correct claims wrongly rejected</th></tr>
@@ -185,7 +192,7 @@
   <p class="note">Small samples, mostly one run each, on cases written by the author. Real errors are likely harder.</p>
 </section>
 
-<section>
+<section id="next">
   <h2>Limits and what comes next</h2>
   <div class="grid two">
     <div class="card"><h3>Limits today</h3><ul>
@@ -201,24 +208,6 @@
   </div>
 </section>
 
-<nav><button id="prev">&larr;</button><span id="count"></span><button id="next">&rarr;</button></nav>
-<script>
-  const slides = document.querySelectorAll('section');
-  let at = 0;
-  function show(n) {
-    at = Math.max(0, Math.min(slides.length - 1, n));
-    slides.forEach((s, i) => s.classList.toggle('on', i === at));
-    document.getElementById('count').textContent = (at + 1) + ' / ' + slides.length;
-    history.replaceState(null, '', '#' + (at + 1));
-    scrollTo(0, 0);
-  }
-  addEventListener('keydown', e => {
-    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); show(at + 1); }
-    if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(at - 1); }
-  });
-  document.getElementById('prev').onclick = () => show(at - 1);
-  document.getElementById('next').onclick = () => show(at + 1);
-  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
-</script>
+</main>
 </body>
 </html>
