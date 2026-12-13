@@ -46,7 +46,6 @@ This assistant answers questions about VA construction contracts and assembles c
 **Known issues:**
 
 - The document analyst sometimes cites a page range it did not read exactly (e.g. pages 3–7 inside pages 1–5 and 6–10), which the citation check rejects and costs a retry.
-- Figures are sometimes written unformatted ("4786604.2").
 - Contract 36C10D23C0005 is listed as a roof job, but the documents filed under its solicitation describe fence work. Not checked whether USAspending or our download is wrong.
 - Models differ: Haiku adds unrequested details; Sonnet puts facts in the reply.
 
