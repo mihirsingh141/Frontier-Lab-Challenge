@@ -61,11 +61,11 @@
 
 <section id="problem">
   <h2>The problem</h2>
-  <p class="text">VA signs thousands of contracts, and many of them keep changing after award. Each change adds money or time. Knowing whether a change is ordinary or worth a second look takes evidence that lives in four different places, so most contracts never get that look.</p>
+  <p class="text">VA signs thousands of contracts, and many of them keep changing after award. Each change adds money or time. Knowing whether a change is ordinary or worth a second look takes evidence that lives in three different places, so most contracts never get that look.</p>
   <div class="grid">
     <div class="card stat"><b>6,202</b><span>VA definitive contracts first signed in FY2022&ndash;2024 (USAspending)</span></div>
     <div class="card stat"><b>$2.02M &rarr; $6.40M</b><span>One aquatic center repair contract, across 10 recorded actions</span></div>
-    <div class="card stat"><b>4 systems</b><span>Spending records, solicitation files, federal regulations and the reviewer's own comparisons</span></div>
+    <div class="card stat"><b>3 sources</b><span>Spending records, solicitation files and federal regulations, each in a different system</span></div>
   </div>
   <div class="grid" style="margin-top:16px">
     <div class="card"><h3>No baseline at hand</h3><p>"163% growth" means little until you know that similar awards typically grew 3.7%. Building that comparison by hand is slow and easy to do inconsistently.</p></div>
@@ -119,7 +119,7 @@
   </div>
   <div class="grid two" style="margin-top:16px">
     <div class="card"><h3>Award data</h3><p>1,615 VA contracts signed FY2022&ndash;2024, loaded for general building construction and HVAC. The ingestion takes any VA industry code; adding other kinds of contract means another run and widening the agent's scope.</p></div>
-    <div class="card"><h3>Solicitation documents</h3><p>Only 4 construction contracts. SAM.gov's public API returns active notices only, so documents for past awards were downloaded by hand from the SAM.gov website. Rules cover all of 48 CFR.</p></div>
+    <div class="card"><h3>Solicitation documents</h3><p>4 solicitation packages for construction contracts, 85 files in all: statements of work, specifications, drawings and amendments. SAM.gov's public API returns active notices only, so documents for past awards were downloaded by hand from the SAM.gov website. Rules cover all of 48 CFR.</p></div>
   </div>
 </section>
 
@@ -203,7 +203,7 @@
   <h2>Limits and what comes next</h2>
   <div class="grid two">
     <div class="card"><h3>Limits today</h3><ul>
-      <li>Two VA industries loaded; documents for only 4 contracts; scans are not read</li>
+      <li>Two VA industries loaded; documents for only 4 solicitations (85 files); scans are not read</li>
       <li>Peers share an industry, not a work type: repair and new construction mix</li>
       <li>No authentication; queued messages are lost on restart</li>
       <li>Not yet compared with a single agent</li></ul></div>
