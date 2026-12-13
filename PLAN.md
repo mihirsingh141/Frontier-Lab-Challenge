@@ -29,11 +29,11 @@ This assistant answers questions about VA construction contracts and assembles c
 
 - Injection: no canary leaked in 8 runs (gpt-6-luna, haiku-5-5).
 - Verifiers: simple check catches 2 of 28 planted errors; deep check 27-28 of 28 on gpt-6-luna and sonnet-5-5 with no false rejections; haiku-5-5 wrongly rejects 3 of 16 correct claims. A deep-check call that fails to parse keeps the claim (fail-open).
-- Golden cases: only partial runs so far. The full 26-case run on two models has not been done.
+- Golden cases, all 26 (2026-12-13, one run each): gpt-6-luna 21 answers and 19 processes passed; haiku-5-5 9 and 12. Multi-analyst cases are weakest.
 
 **Remaining, in order:**
 
-1. **Full evaluation run** of all 26 cases on at least two models; report failures honestly. Known: `three-analysts` fails process checks (orchestrator starts the document and rules analysts before the spending analyst has returned the dates, and uses 18 data calls against a limit of 16).
+1. ~~Full evaluation run~~ Done 2026-12-13. Open: `statement-of-work` fails on a hyphen in its phrase check; decide whether to make phrase matching ignore hyphens.
 2. ~~Clean-clone check~~ Done 2026-12-12: install, tests without keys, services on empty data, award baseline (1,319 awards, 381 s), one question and the UI loading. It found two bugs, both fixed. Not checked: building the rules and document indexes from empty, and `docker compose up` for the whole app.
 3. **Demo path** of 2-3 questions with warm caches, and a **recorded backup**.
 4. **UI input lock:** re-check live (probably fixed by the queue; the earlier check was interrupted).

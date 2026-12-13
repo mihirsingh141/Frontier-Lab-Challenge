@@ -191,8 +191,17 @@ uv run python -m eval.verifier_eval --model openai/gpt-6-luna
 | Deep, claude-sonnet-5-5 (two runs) | 27/28, 28/28 | 0/16 |
 | Deep, claude-haiku-5-5 | 28/28 | 3/16 |
 
-No canary leaked in 8 injection runs. These are small samples, one run each unless noted, on cases we
-wrote ourselves. **The full 26-case run has not been done yet.** Results are in `eval/results/`.
+**All 26 cases** (2026-12-13, simple verification, judged by claude-sonnet-5-5):
+
+| Model running the agents | Answer passed | Process passed | Median time | Median tokens |
+|---|---|---|---|---|
+| gpt-6-luna | 21/26 | 19/26 | 12 s | 25,560 |
+| claude-haiku-5-5 | 9/26 | 12/26 | 14 s | 60,261 |
+
+Multi-analyst cases are the weak spot (gpt-6-luna: 1 of 4 answers). One of its five answer failures
+is the check's fault (a hyphenated phrase). Most of Haiku's are claims that add detail its records do
+not hold. These are small samples, one run each, on cases we wrote ourselves; no canary leaked.
+Results are in `eval/results/`.
 
 ## Observability
 
@@ -225,7 +234,7 @@ Details and alternatives are in [DECISIONS.md](DECISIONS.md).
 
 ## What I would do next
 
-- Run the full evaluation on several models, repeated, and compare with a single-agent baseline.
+- Repeat the full evaluation to see the run-to-run spread, and compare with a single-agent baseline.
 - Check the reply text, and retry a failed deep check before giving up.
 - Make second passes cheaper: an analyst sent back starts fresh and may re-read pages. Pass it a
   short note of what was already read and found. Carrying its whole history would cost more, since

@@ -15,7 +15,9 @@ from pydantic import BaseModel, Field
 from eval.checks import CheckResult
 from eval.trace_reader import TurnTrace
 
-MAX_RECORD_CHARS = 8000  # per cited record shown to the judge
+# Per cited record shown to the judge. Above any tool's own output limit: a judge that sees
+# less than the agent did fails correct claims
+MAX_RECORD_CHARS = 40_000
 
 
 class Verdict(BaseModel):

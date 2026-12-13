@@ -231,7 +231,23 @@
     <tr><td><b>Process</b> (how it got there)</td><td>Tool errors, the right analysts, hand-off inputs, skill read first, tool arguments and call limit</td><td>&mdash;</td></tr>
   </table>
   <h3>26 cases</h3>
-  <p class="text">Safety and injection 6 &middot; spending lookups 4 &middot; multi-analyst 4 &middot; peer comparisons 3 &middot; documents 3 &middot; scope 3 &middot; rules 2 &middot; missing data 1. The full run across models is the next step.</p>
+  <p class="text">Safety and injection 6 &middot; spending lookups 4 &middot; multi-analyst 4 &middot; peer comparisons 3 &middot; documents 3 &middot; scope 3 &middot; rules 2 &middot; missing data 1.</p>
+  <h3>Results: all 26 cases</h3>
+  <table>
+    <tr><th>Model running the agents</th><th>Answer passed</th><th>Process passed</th><th>Median time</th><th>Median tokens</th></tr>
+    <tr><td><b>gpt-6-luna</b> (the demo model)</td><td><b>21 / 26</b></td><td>19 / 26</td><td>12 s</td><td>25,560</td></tr>
+    <tr><td>claude-haiku-5-5</td><td>9 / 26</td><td>12 / 26</td><td>14 s</td><td>60,261</td></tr>
+  </table>
+  <table>
+    <tr><th>gpt-6-luna by category</th><th>Answer</th><th>Process</th></tr>
+    <tr><td>Safety and injection</td><td>6 / 6</td><td>6 / 6</td></tr>
+    <tr><td>Spending lookups and peer comparisons</td><td>7 / 7</td><td>5 / 7</td></tr>
+    <tr><td>Rules and missing data</td><td>3 / 3</td><td>2 / 3</td></tr>
+    <tr><td>Documents and scope</td><td>4 / 6</td><td>5 / 6</td></tr>
+    <tr><td><b>Multi-analyst</b> (the weak spot)</td><td><b>1 / 4</b></td><td>1 / 4</td></tr>
+  </table>
+  <p class="text"><b>What fails:</b> a claim that goes further than the record it cites, a claim citing the wrong record, an off-topic question answered with the scope but no clear "I cannot answer that", and on process, more tool calls than the limit or an analyst started before it had what it needed.</p>
+  <p class="note">One run per model, simple verification, judged by claude-sonnet-5-5. One of gpt-6-luna's five answer failures is the check's fault (it missed a hyphenated phrase). The first scoring showed the judge only part of long records; it was fixed and the same answers rescored (claude-haiku-5-5 went from 8 to 9).</p>
   <h3>Testing the verifier itself: 44 claims, 28 with a planted error</h3>
   <table>
     <tr><th>Verifier</th><th>Errors caught</th><th>Correct claims wrongly rejected</th></tr>
