@@ -70,7 +70,7 @@ def register_spending_tools(server: FastMCP, awards: AwardService, sql: SqlServi
     @server.tool(annotations=READ_ONLY)
     def execute_sql(query: str) -> dict:
         """Run one read-only SELECT against the baseline database of VA construction contracts
-        (about 1,300 awards from USAspending, a snapshot: see agent.baseline_runs). The first
+        (about 1,600 awards from USAspending, a snapshot: see agent.baseline_runs). The first
         place to look up, rank or compare awards; it is much faster than get_award.
         Views: agent.awards, agent.transactions, agent.award_growth, agent.baseline_runs.
         The award-database skill lists every column; if unsure, query information_schema.columns
