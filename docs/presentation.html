@@ -52,7 +52,7 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;min-width:0"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6b7a92"/></marker></defs></svg>
-<nav><div><a href="#problem">Problem</a><a href="#users">Users and impact</a><a href="#solution">Solution</a><a href="#demo">Demo</a><a href="#agents">Agentic design</a><a href="#system">System</a><a href="#llm">LLM and guardrails</a><a href="#features">Features</a><a href="#evaluation">Evaluation</a><a href="#next">Limits and next</a></div></nav>
+<nav><div><a href="#problem">Problem</a><a href="#users">Users and impact</a><a href="#solution">Solution</a><a href="#demo">Demo</a><a href="#agents">Agentic design</a><a href="#system">System</a><a href="#llm">LLM and guardrails</a><a href="#features">Features</a><a href="#memory">Memory</a><a href="#scale">Scalability</a><a href="#evaluation">Evaluation</a><a href="#next">Limits and next</a></div></nav>
 <main>
 <header>
   <h1>VA Contract Review Assistant</h1>
@@ -179,10 +179,41 @@
     <div class="card"><h3>Long conversations</h3><p>Past 60,000 tokens of history, older turns are summarized, so follow-ups keep working and each model call stays small.</p></div>
     <div class="card"><h3>Numbered sources</h3><p>Each claim carries source numbers. Code labels them from the stored records: an award, a database query, a rule section or a document page.</p></div>
     <div class="card"><h3>Queue, stop, reconnect</h3><p>Messages sent while an answer is running wait their turn. An answer can be stopped, and finishes and saves even if the tab closes.</p></div>
-    <div class="card"><h3>Live progress and history</h3><p>Each hand-off and tool call appears as it happens. Past conversations are kept in Postgres and can be continued.</p></div>
+    <div class="card"><h3>Live progress</h3><p>Each hand-off, tool call and verifier step appears as it happens, so a long answer is never a blank wait.</p></div>
     <div class="card"><h3>Choice per message</h3><p>Pick the model (OpenAI or Anthropic) and simple or deep verification for each question.</p></div>
   </div>
   <p class="note">The token limit is a starting value, not yet tuned from real traces. When a public API is down, a cached copy is used.</p>
+</section>
+
+<section id="memory">
+  <h2>Conversations that survive a restart</h2>
+  <p class="text">A LangGraph checkpointer saves each conversation's state to Postgres as the agents work. Restart the app, open an old conversation and carry on where it left off.</p>
+  <div class="grid">
+    <div class="card"><h3>One thread per conversation</h3><p>The conversation ID is the thread ID, so each thread has its own memory and none leaks into another. Different threads run at the same time; messages in one thread take turns.</p></div>
+    <div class="card"><h3>What is remembered</h3><p>The message history (summarized when long), the evidence already fetched, so follow-ups can cite it, and notes about rejected or stopped answers.</p></div>
+    <div class="card"><h3>What the UI lists</h3><p>Questions, checked answers and their sources are kept in separate tables. The store is swappable in config: Postgres, or memory for throwaway runs.</p></div>
+  </div>
+  <p class="note">A question still running or queued at the moment of a restart is lost and has to be asked again.</p>
+</section>
+
+<section id="scale">
+  <h2>Scalability</h2>
+  <p class="text">Built to run on one machine today. The parts are separated so each can be scaled on its own.</p>
+  <table>
+    <tr><th>Part</th><th>Today</th><th>To serve many users</th></tr>
+    <tr><td><b>API</b></td><td>One process; the message queue is in memory</td><td>Move the queue to Redis or Postgres, then run several API copies behind a load balancer</td></tr>
+    <tr><td><b>Tool servers</b></td><td>Three local subprocesses, each handling one tool call at a time</td><td>Run them as HTTP services with async tools and several copies each</td></tr>
+    <tr><td><b>Postgres</b></td><td>One instance; a pool of 5 connections for chat memory</td><td>Managed database, connection pooler, a read replica for the agents' queries</td></tr>
+    <tr><td><b>OpenSearch</b></td><td>Single node</td><td>A cluster with shards and replicas</td></tr>
+    <tr><td><b>Models</b></td><td>Provider rate limits; a token cap per answer</td><td>Quotas per user, a smaller model for simple steps, hosting inside an approved boundary</td></tr>
+    <tr><td><b>Ingestion</b></td><td>Started by hand; award ingestion runs inside the API</td><td>Scheduled jobs of their own that load only what changed</td></tr>
+  </table>
+  <div class="card"><h3>Already in place</h3><ul>
+    <li>Conversation state lives in Postgres, not in the app process</li>
+    <li>Tools sit behind MCP, so moving a server elsewhere does not change the agents</li>
+    <li>Databases, search stores and model providers sit behind base classes and are chosen in config</li>
+    <li>Slow work (fetching, chunking, embedding) is done ahead of time, not during a question</li></ul></div>
+  <p class="note">No load test has been run yet.</p>
 </section>
 
 <section id="evaluation">
