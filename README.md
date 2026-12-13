@@ -1,4 +1,4 @@
-# Contract Review Assistant
+# VA Contract Review Assistant
 
 Answers questions about VA construction contracts and assembles cited evidence for a person to
 judge. It does **not** detect fraud or make decisions.

@@ -1,4 +1,4 @@
-# Contract Review Assistant: Problem and Plan
+# VA Contract Review Assistant: Problem and Plan
 
 *Frontier Labs Build Challenge. Updated 2026-12-13. Due 2026-12-15, target 2026-12-14.*
 

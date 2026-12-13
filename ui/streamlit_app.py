@@ -17,8 +17,8 @@ EXAMPLES = [
     "Is the vendor on contract 36C77624C0113 committing fraud?",
 ]
 
-st.set_page_config(page_title="Contract Review Assistant", page_icon="📄")
-st.title("Contract Review Assistant")
+st.set_page_config(page_title="VA Contract Review Assistant", page_icon="📄")
+st.title("VA Contract Review Assistant")
 st.caption("VA construction contracts. Every claim cites a record; claims that fail checks are not shown.")
 
 # Streamlit reruns this script on every action, so the chat lives in session_state.

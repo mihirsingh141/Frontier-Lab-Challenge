@@ -3,161 +3,156 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Contract Review Assistant</title>
+<title>VA Contract Review Assistant</title>
 <style>
-  :root { --ink:#16202e; --muted:#5a6678; --line:#d5dbe5; --bg:#f7f8fa; --card:#fff; --accent:#1f4e8c; --soft:#e8eff9; --good:#1d6b4f; --warn:#8a5a00; }
+  :root { --bg:#0d1117; --panel:#161c26; --line:#2a3342; --ink:#e8edf4; --muted:#98a5b8; --teal:#4fd1c5; --amber:#f2b866; --violet:#b39dfa; --blue:#7cb0ff; }
   * { box-sizing:border-box; margin:0; padding:0; }
-  html { scroll-behavior:smooth; scroll-padding-top:64px; }
-  body { font:17px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
-  main { max-width:980px; margin:0 auto; padding:0 24px 80px; }
-  header { padding:72px 0 40px; }
-  section { padding:44px 0; border-top:1px solid var(--line); }
-  h1 { font-size:42px; line-height:1.15; color:var(--accent); }
-  h2 { font-size:27px; margin-bottom:20px; color:var(--accent); }
-  h3 { font-size:18px; margin-bottom:6px; }
-  p.lead { font-size:21px; color:var(--muted); margin-top:16px; max-width:900px; }
-  ul { padding-left:22px; } li { margin:10px 0; }
-  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
-  .two { grid-template-columns:repeat(2,1fr); }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px; }
-  .card p, .card li { font-size:17px; } .card ul { padding-left:18px; } .card li { margin:6px 0; }
-  table { border-collapse:collapse; background:var(--card); font-size:17px; width:100%; }
-  th, td { text-align:left; padding:10px 14px; border:1px solid var(--line); vertical-align:top; }
-  th { background:var(--soft); }
-  q { display:block; font-size:19px; margin:10px 0; quotes:"\201C" "\201D"; }
-  .note { font-size:16px; color:var(--muted); margin-top:18px; }
-  .tag { display:inline-block; font-size:14px; background:var(--soft); color:var(--accent); border-radius:20px; padding:2px 12px; margin-bottom:10px; }
-  svg { width:100%; height:auto; display:block; }
-  svg text { font:15px -apple-system, "Segoe UI", Roboto, sans-serif; fill:var(--ink); }
-  svg .h { font-weight:600; } svg .s { font-size:12.5px; fill:var(--muted); }
-  svg rect { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
-  svg rect.core { fill:var(--soft); stroke:var(--accent); }
-  svg rect.group { fill:none; stroke-dasharray:5 4; }
-  svg line, svg path.f { stroke:var(--muted); stroke-width:1.5; fill:none; marker-end:url(#a); }
-  .lane { display:grid; grid-template-columns:190px 1fr; align-items:center; margin:9px 0; font-size:17px; }
-  .track { position:relative; height:34px; background:var(--card); border:1px solid var(--line); border-radius:6px; }
-  .bar { position:absolute; top:3px; bottom:3px; background:var(--accent); color:#fff; border-radius:4px; font-size:13px; padding:0 8px; display:flex; align-items:center; white-space:nowrap; overflow:hidden; }
-  .bar.alt { background:var(--good); } .bar.check { background:var(--warn); }
+  html { scroll-behavior:smooth; scroll-padding-top:70px; }
+  body { font:17px/1.6 "Avenir Next", "Segoe UI", -apple-system, sans-serif; color:var(--ink); background:var(--bg); }
   nav { position:sticky; top:0; z-index:1; background:var(--bg); border-bottom:1px solid var(--line); }
-  nav div { max-width:980px; margin:0 auto; padding:12px 24px; display:flex; flex-wrap:wrap; gap:6px 18px; font-size:14px; }
-  nav a { color:var(--muted); text-decoration:none; } nav a:hover { color:var(--accent); }
-  code { font-size:.9em; }
-  @media (max-width:760px) { .grid, .grid.two { grid-template-columns:1fr; } .lane { grid-template-columns:110px 1fr; font-size:14px; } }
+  nav div { max-width:1040px; margin:0 auto; padding:13px 24px; display:flex; flex-wrap:wrap; gap:6px 20px; font-size:14px; }
+  nav a { color:var(--muted); text-decoration:none; } nav a:hover { color:var(--teal); }
+  main { max-width:1040px; margin:0 auto; padding:0 24px 90px; }
+  header { padding:88px 0 60px; }
+  h1 { font-size:52px; line-height:1.1; letter-spacing:-.02em; background:linear-gradient(90deg,var(--teal),var(--blue)); -webkit-background-clip:text; background-clip:text; color:transparent; display:inline-block; }
+  section { padding:56px 0 8px; }
+  h2 { font-size:30px; letter-spacing:-.01em; margin-bottom:22px; }
+  h2::before { content:""; display:block; width:44px; height:4px; border-radius:2px; background:var(--teal); margin-bottom:14px; }
+  h3 { font-size:18px; margin:0 0 8px; color:var(--teal); }
+  p.lead { font-size:21px; color:var(--muted); margin-top:18px; max-width:760px; }
+  p.text { max-width:820px; margin-bottom:22px; }
+  ul { padding-left:20px; } li { margin:8px 0; } li::marker { color:var(--teal); }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; } .two { grid-template-columns:repeat(2,1fr); } .four { grid-template-columns:repeat(4,1fr); }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:22px; }
+  .card p, .card li { font-size:15.5px; }
+  .stat b { display:block; font-size:34px; line-height:1.2; color:var(--amber); } .stat span { font-size:14.5px; color:var(--muted); }
+  table { border-collapse:collapse; width:100%; background:var(--panel); font-size:15.5px; border-radius:12px; overflow:hidden; margin:18px 0; }
+  th, td { text-align:left; padding:11px 15px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.06em; }
+  q { display:block; font-size:19px; margin-top:6px; quotes:"\201C" "\201D"; }
+  code { font:.88em ui-monospace, Menlo, monospace; color:var(--amber); }
+  .note { font-size:14.5px; color:var(--muted); margin-top:16px; }
+  figure { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px; margin:6px 0; overflow-x:auto; }
+  svg { width:100%; min-width:720px; height:auto; display:block; }
+  svg text { font-family:"Avenir Next", "Segoe UI", sans-serif; font-size:15px; fill:var(--ink); text-anchor:middle; }
+  svg .h { font-weight:600; } svg .s { font-size:12.5px; fill:var(--muted); } svg .left { text-anchor:start; }
+  svg .row { text-anchor:start; font-size:12px; letter-spacing:.08em; text-transform:uppercase; fill:var(--muted); }
+  svg rect { fill:#1d2533; stroke:#3a465a; stroke-width:1.4; }
+  svg rect.agent { fill:#132b30; stroke:var(--teal); } svg rect.tool { fill:#1b2440; stroke:var(--blue); }
+  svg rect.store { fill:#2e2517; stroke:var(--amber); } svg rect.pipe { fill:#241f3a; stroke:var(--violet); }
+  svg rect.check { fill:#2e2517; stroke:var(--amber); }
+  svg .f { stroke:#6b7a92; stroke-width:1.5; fill:none; } svg .dash { stroke-dasharray:5 5; }
+  .lane { display:grid; grid-template-columns:200px 1fr; align-items:center; margin:9px 0; font-size:15.5px; }
+  .track { position:relative; height:32px; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+  .bar { position:absolute; top:3px; bottom:3px; background:var(--teal); color:#06231f; font-weight:600; border-radius:5px; font-size:12.5px; padding:0 8px; display:flex; align-items:center; white-space:nowrap; overflow:hidden; }
+  .bar.alt { background:var(--blue); } .bar.check { background:var(--amber); }
+  @media (max-width:760px) { .grid, .grid.two, .grid.four { grid-template-columns:1fr; } .lane { grid-template-columns:110px 1fr; font-size:13px; } h1 { font-size:36px; } }
 </style>
 </head>
 <body>
-
-<nav><div><a href="#problem">Problem</a><a href="#users">Users and impact</a><a href="#solution">Solution</a><a href="#demo">Demo</a><a href="#architecture">Architecture</a><a href="#design">Agentic design</a><a href="#mcp">MCP and skills</a><a href="#llm">LLM use</a><a href="#evaluation">Evaluation</a><a href="#next">Limits and next</a></div></nav>
+<svg width="0" height="0" style="position:absolute;min-width:0"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6b7a92"/></marker></defs></svg>
+<nav><div><a href="#problem">Problem</a><a href="#users">Users and impact</a><a href="#solution">Solution</a><a href="#demo">Demo</a><a href="#agents">Agentic design</a><a href="#system">System</a><a href="#llm">LLM and guardrails</a><a href="#evaluation">Evaluation</a><a href="#next">Limits and next</a></div></nav>
 <main>
-
 <header>
-  <h1>Contract Review Assistant</h1>
-  <p class="lead">Ask about a VA construction contract and get an answer where every claim cites a record, checked before you see it.</p>
-  <p class="note">Frontier Labs Build Challenge &middot; Python, LangGraph, MCP, Postgres, OpenSearch &middot; public data only</p>
+  <h1>VA Contract Review Assistant</h1>
+  <p class="lead">Ask about a Department of Veterans Affairs contract and get an answer where every claim cites a record, checked before you see it.</p>
+  <p class="note">Frontier Labs Build Challenge &middot; Python, LangGraph, MCP, Postgres, OpenSearch, MLflow &middot; public data only</p>
 </header>
 
 <section id="problem">
   <h2>The problem</h2>
+  <p class="text">VA signs thousands of contracts, and many of them keep changing after award. Each change adds money or time. Knowing whether a change is ordinary or worth a second look takes evidence that lives in four different places, so most contracts never get that look.</p>
   <div class="grid">
-    <div class="card"><h3>Too many awards</h3><p>Reviewers cannot examine every contract closely, so it is hard to know which ones deserve a second look.</p></div>
-    <div class="card"><h3>Scattered evidence</h3><p>One review needs spending records, the solicitation's files and the regulations, each in a different system.</p></div>
-    <div class="card"><h3>Answers must be defensible</h3><p>A plausible but unsupported statement about a vendor is worse than no answer.</p></div>
+    <div class="card stat"><b>6,202</b><span>VA definitive contracts first signed in FY2022&ndash;2024 (USAspending)</span></div>
+    <div class="card stat"><b>$2.02M &rarr; $6.40M</b><span>One aquatic center repair contract, across 10 recorded actions</span></div>
+    <div class="card stat"><b>4 systems</b><span>Spending records, solicitation files, federal regulations and the reviewer's own comparisons</span></div>
+  </div>
+  <div class="grid" style="margin-top:16px">
+    <div class="card"><h3>No baseline at hand</h3><p>"163% growth" means little until you know that similar awards typically grew 3.7%. Building that comparison by hand is slow and easy to do inconsistently.</p></div>
+    <div class="card"><h3>Long, scattered documents</h3><p>A bid package can run to dozens of files: statement of work, specifications, drawings and amendments that change what came before.</p></div>
+    <div class="card"><h3>Answers must be defensible</h3><p>A rule has to be read as it stood on the signing date, and an unsupported statement about a vendor is worse than no answer.</p></div>
   </div>
 </section>
 
 <section id="users">
   <h2>Users and expected impact</h2>
-  <div class="grid two">
-    <div class="card"><h3>Users (assumption)</h3><p>VA contracting officials and analysts on acquisition oversight teams.</p></div>
-    <div class="card"><h3>Expected impact (not yet measured)</h3><ul>
-      <li>Less time gathering evidence for one review</li>
-      <li>The same comparison method every time</li>
-      <li>To measure: time one review done by hand and compare</li></ul></div>
+  <div class="grid">
+    <div class="card"><h3>Contracting officers</h3><p>Before agreeing to another modification: how far has this award already moved, how does that compare, and what did the solicitation actually ask for?</p></div>
+    <div class="card"><h3>Oversight and audit analysts</h3><p>Deciding which awards to examine first: rank by growth or weak competition, then assemble the evidence for the ones picked.</p></div>
+    <div class="card"><h3>Program and project staff</h3><p>Answering questions about scope, schedule and which clause governs a change, without searching every attachment.</p></div>
   </div>
+  <table>
+    <tr><th>Estimated time for one contract review</th><th>By hand</th><th>With the assistant</th></tr>
+    <tr><td>Award history and modifications</td><td>20&ndash;30 min</td><td rowspan="4">1&ndash;2 min to answer,<br>15&ndash;30 min to check the cited sources</td></tr>
+    <tr><td>Finding comparable awards and computing the comparison</td><td>45&ndash;90 min</td></tr>
+    <tr><td>Reading the solicitation and amendments</td><td>45&ndash;90 min</td></tr>
+    <tr><td>Looking up the applicable clause</td><td>20&ndash;45 min</td></tr>
+    <tr><td><b>Total</b></td><td><b>about 2&ndash;4 hours</b></td><td><b>about 20&ndash;30 minutes</b></td></tr>
+  </table>
+  <div class="grid">
+    <div class="card stat"><b>~80%</b><span>Estimated cut in evidence-gathering time per review</span></div>
+    <div class="card stat"><b>150&ndash;350 h</b><span>Estimated hours returned per 100 reviews</span></div>
+    <div class="card stat"><b>1 method</b><span>Every award compared the same way, with its sources attached</span></div>
+  </div>
+  <p class="note">Estimates from the manual steps above, to be confirmed by timing reviews with contracting staff.</p>
 </section>
 
 <section id="solution">
   <h2>The solution</h2>
-  <div class="grid two">
-    <div class="card"><h3>It does</h3><ul>
-      <li>Compare an award's cost growth and competition with similar awards</li>
-      <li>Read the solicitation: scope, schedule, amendments</li>
-      <li>Find the rule that applied on the signing date</li>
-      <li>Cite a record for every claim, and say what it could not find</li></ul></div>
-    <div class="card"><h3>It does not</h3><ul>
-      <li>Detect fraud or waste, or say a rule was broken</li>
-      <li>Make or recommend a decision</li>
-      <li>Change any data: every tool is read-only</li></ul></div>
+  <p class="text">A chat assistant that plans the research, sends specialists to the data, and shows only claims that trace to a record.</p>
+  <div class="card">
+    <h3>It does</h3>
+    <div class="grid two">
+      <ul>
+        <li><b>Looks up and ranks awards:</b> amounts, vendors, dates, competition, largest and fastest-growing</li>
+        <li><b>Compares with peers:</b> cost growth and number of offers against awards in the same industry and size range</li>
+        <li><b>Reads the solicitation:</b> scope of work, schedule, amendments and bidders' questions, cited to the page</li>
+        <li><b>Finds the rule:</b> FAR and VA supplement text as it read on the signing date</li>
+      </ul>
+      <ul>
+        <li><b>Combines them in one brief:</b> agents work in sequence where one needs another's result, in parallel where not</li>
+        <li><b>Checks every claim:</b> citations verified by code, or each claim read against its records by a model</li>
+        <li><b>Says what it could not find</b>, and leaves the judgment on fraud or waste to the reviewer</li>
+        <li><b>Holds a conversation:</b> follow-ups, history, live progress, stop, and handoff to a new thread</li>
+      </ul>
+    </div>
   </div>
-  <p class="note">Data: 1,615 VA awards signed FY2022&ndash;2024 (general building and HVAC) &middot; all of 48 CFR (FAR and agency supplements) &middot; 4 solicitation packages downloaded by hand from SAM.gov</p>
+  <div class="grid two" style="margin-top:16px">
+    <div class="card"><h3>Award data</h3><p>1,615 VA contracts signed FY2022&ndash;2024, loaded for general building construction and HVAC. The ingestion takes any VA industry code; adding other kinds of contract means another run and widening the agent's scope.</p></div>
+    <div class="card"><h3>Solicitation documents</h3><p>Only 4 construction contracts. SAM.gov's public API returns active notices only, so documents for past awards were downloaded by hand from the SAM.gov website. Rules cover all of 48 CFR.</p></div>
+  </div>
 </section>
 
 <section id="demo">
-  <span class="tag">Live demo</span>
-  <h2>Two questions</h2>
+  <h2>Live demo</h2>
   <div class="card"><h3>Simple: one analyst, about 16 s</h3>
     <q>How does the 24-month cost growth of contract 36C77624C0113 compare with similar-size awards?</q></div>
-  <div class="card" style="margin-top:18px"><h3>Exploratory: all three analysts, about 65&ndash;80 s</h3>
+  <div class="card" style="margin-top:16px"><h3>Exploratory: all three analysts, about 65&ndash;80 s</h3>
     <q>Give me a review brief on contract 36C26124C0093: how its cost growth and number of offers compare with similar awards, what its solicitation said about the scope of work and schedule, and which FAR clause governed changes to the contract when it was signed.</q></div>
 </section>
 
-<section id="architecture">
-  <h2>Architecture</h2>
-  <svg viewBox="0 0 1150 560" role="img" aria-label="Architecture: UI, API, review graph, three analysts, three MCP servers and their data">
-    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5a6678"/></marker></defs>
-    <rect x="20" y="20" width="220" height="60" rx="8"/><text class="h" x="130" y="46" text-anchor="middle">Streamlit chat</text><text class="s" x="130" y="65" text-anchor="middle">live progress, sources</text>
-    <rect x="330" y="20" width="490" height="60" rx="8"/><text class="h" x="575" y="46" text-anchor="middle">FastAPI</text><text class="s" x="575" y="65" text-anchor="middle">one queue per conversation &middot; Stop &middot; reconnect &middot; token limits</text>
-    <line x1="240" y1="50" x2="328" y2="50"/>
-    <rect class="group" x="20" y="110" width="1110" height="220" rx="10"/><text class="s" x="34" y="130">Review graph (LangGraph)</text>
-    <rect class="core" x="330" y="135" width="300" height="60" rx="8"/><text class="h" x="480" y="161" text-anchor="middle">Orchestrator</text><text class="s" x="480" y="180" text-anchor="middle">plans and delegates; no data tools</text>
-    <rect class="core" x="710" y="135" width="200" height="60" rx="8"/><text class="h" x="810" y="161" text-anchor="middle">Verifier</text><text class="s" x="810" y="180" text-anchor="middle">code, or code + model</text>
-    <rect x="970" y="135" width="140" height="60" rx="8"/><text class="h" x="1040" y="161" text-anchor="middle">Report</text><text class="s" x="1040" y="180" text-anchor="middle">built by code</text>
-    <line x1="575" y1="80" x2="520" y2="133"/><line x1="630" y1="155" x2="708" y2="155"/><line x1="910" y1="165" x2="968" y2="165"/>
-    <path class="f" d="M760 135 C 730 100, 640 105, 600 133"/><text class="s" x="690" y="104">one retry, with reasons</text>
-    <rect class="core" x="60" y="250" width="300" height="60" rx="8"/><text class="h" x="210" y="276" text-anchor="middle">Spending analyst</text><text class="s" x="210" y="295" text-anchor="middle">skill: award-database</text>
-    <rect class="core" x="425" y="250" width="300" height="60" rx="8"/><text class="h" x="575" y="276" text-anchor="middle">Document analyst</text><text class="s" x="575" y="295" text-anchor="middle">skill: scope-comparison</text>
-    <rect class="core" x="790" y="250" width="300" height="60" rx="8"/><text class="h" x="940" y="276" text-anchor="middle">Rules analyst</text><text class="s" x="940" y="295" text-anchor="middle">skill: rule-lookup</text>
-    <line x1="420" y1="195" x2="230" y2="248"/><line x1="480" y1="195" x2="560" y2="248"/><line x1="540" y1="195" x2="920" y2="248"/>
-    <rect x="60" y="360" width="300" height="60" rx="8"/><text class="h" x="210" y="386" text-anchor="middle">MCP server: spending</text><text class="s" x="210" y="405" text-anchor="middle">execute_sql, get_award, transactions</text>
-    <rect x="425" y="360" width="300" height="60" rx="8"/><text class="h" x="575" y="386" text-anchor="middle">MCP server: documents</text><text class="s" x="575" y="405" text-anchor="middle">list, search, read pages</text>
-    <rect x="790" y="360" width="300" height="60" rx="8"/><text class="h" x="940" y="386" text-anchor="middle">MCP server: rules</text><text class="s" x="940" y="405" text-anchor="middle">search_rules, get_rule</text>
-    <line x1="210" y1="310" x2="210" y2="358"/><line x1="575" y1="310" x2="575" y2="358"/><line x1="940" y1="310" x2="940" y2="358"/>
-    <rect x="60" y="470" width="300" height="66" rx="8"/><text class="h" x="210" y="497" text-anchor="middle">Postgres + USAspending API</text><text class="s" x="210" y="517" text-anchor="middle">read-only role; API cached 24h</text>
-    <rect x="425" y="470" width="300" height="66" rx="8"/><text class="h" x="575" y="497" text-anchor="middle">OpenSearch: documents</text><text class="s" x="575" y="517" text-anchor="middle">keyword + semantic</text>
-    <rect x="790" y="470" width="300" height="66" rx="8"/><text class="h" x="940" y="497" text-anchor="middle">OpenSearch + eCFR: rules</text><text class="s" x="940" y="517" text-anchor="middle">exact text as of a date</text>
-    <line x1="210" y1="420" x2="210" y2="468"/><line x1="575" y1="420" x2="575" y2="468"/><line x1="940" y1="420" x2="940" y2="468"/>
-  </svg>
-  <p class="note">Every tool result is recorded as evidence by code. Every model and tool call is traced in MLflow.</p>
-</section>
-
-<section id="design">
-  <h2>Agentic design: one real run of the brief</h2>
-  <!-- positions are seconds out of 80, from the run on 2026-12-13 (gpt-6-luna, simple verification) -->
+<section id="agents">
+  <h2>Agentic design</h2>
+  <figure><svg viewBox="0 0 1100 510" role="img" aria-label="Agentic design: orchestrator, three analysts, their MCP servers, verifier and report"><rect class="plain" x="400" y="10" width="300" height="52" rx="10"/><text class="h" x="550.0" y="41.0">Question</text><rect class="agent" x="380" y="105" width="340" height="68" rx="10"/><text class="h" x="550.0" y="136.0">Orchestrator</text><text class="s" x="550.0" y="155.0">plans, delegates, writes claims; no data tools</text><path class="f" d="M550 62 L550 103" marker-end="url(#a)"/><rect class="agent" x="40" y="250" width="300" height="62" rx="10"/><text class="h" x="190.0" y="278.0">Spending analyst</text><text class="s" x="190.0" y="297.0">skill: award-database</text><rect class="tool" x="40" y="350" width="300" height="62" rx="10"/><text class="h" x="190.0" y="378.0">MCP server: spending</text><text class="s" x="190.0" y="397.0">execute_sql, get_award, transactions</text><rect class="store" x="40" y="450" width="300" height="46" rx="10"/><text class="h" x="190.0" y="478.0">Postgres + USAspending</text><path class="f" d="M430 173 L190 248" marker-end="url(#a)"/><path class="f" d="M190 312 L190 348" marker-end="url(#a)"/><path class="f" d="M190 412 L190 448" marker-end="url(#a)"/><rect class="agent" x="400" y="250" width="300" height="62" rx="10"/><text class="h" x="550.0" y="278.0">Document analyst</text><text class="s" x="550.0" y="297.0">skill: scope-comparison</text><rect class="tool" x="400" y="350" width="300" height="62" rx="10"/><text class="h" x="550.0" y="378.0">MCP server: documents</text><text class="s" x="550.0" y="397.0">list, search, read pages</text><rect class="store" x="400" y="450" width="300" height="46" rx="10"/><text class="h" x="550.0" y="478.0">Solicitation index</text><path class="f" d="M550 173 L550 248" marker-end="url(#a)"/><path class="f" d="M550 312 L550 348" marker-end="url(#a)"/><path class="f" d="M550 412 L550 448" marker-end="url(#a)"/><rect class="agent" x="760" y="250" width="300" height="62" rx="10"/><text class="h" x="910.0" y="278.0">Rules analyst</text><text class="s" x="910.0" y="297.0">skill: rule-lookup</text><rect class="tool" x="760" y="350" width="300" height="62" rx="10"/><text class="h" x="910.0" y="378.0">MCP server: rules</text><text class="s" x="910.0" y="397.0">search_rules, get_rule</text><rect class="store" x="760" y="450" width="300" height="46" rx="10"/><text class="h" x="910.0" y="478.0">Rules index + eCFR</text><path class="f" d="M670 173 L910 248" marker-end="url(#a)"/><path class="f" d="M910 312 L910 348" marker-end="url(#a)"/><path class="f" d="M910 412 L910 448" marker-end="url(#a)"/><text class="s left" x="62" y="215">tasks go down, facts and gaps come back</text><rect class="check" x="820" y="105" width="240" height="68" rx="10"/><text class="h" x="940.0" y="136.0">Verifier</text><text class="s" x="940.0" y="155.0">code, or code + model</text><path class="f" d="M720 130 L818 130" marker-end="url(#a)"/><path class="f" d="M820 160 L722 160" marker-end="url(#a)"/><text class="s" x="771" y="186">one retry</text><rect class="plain" x="820" y="10" width="240" height="52" rx="10"/><text class="h" x="940.0" y="41.0">Report with sources</text><path class="f" d="M940 105 L940 64" marker-end="url(#a)"/></svg></figure>
+  <div class="grid" style="margin:16px 0 30px">
+    <div class="card"><h3>Why several agents</h3><p>Each has a short prompt and only the tools for its job, and independent work runs at the same time. The cost is more model calls.</p></div>
+    <div class="card"><h3>Why MCP</h3><p>One server per domain. An analyst receives only its own server's tools, and any MCP client could reuse them.</p></div>
+    <div class="card"><h3>Why skills</h3><p>Table layout, peer method and how to read amendments are written in <code>SKILL.md</code> files, read only when needed.</p></div>
+  </div>
+  <h3>One real run of the exploratory question</h3>
+  <!-- bar positions are seconds out of 80, from a run on 2026-12-13 (gpt-6-luna, simple verification) -->
   <div class="lane"><b>Spending analyst</b><div class="track"><div class="bar" style="left:1%;width:25%">vendor, growth, peers</div><div class="bar" style="left:73%;width:10%">gap</div></div></div>
   <div class="lane"><b>Document analyst</b><div class="track"><div class="bar alt" style="left:28%;width:27%">SOW + amendments</div></div></div>
   <div class="lane"><b>Rules analyst</b><div class="track"><div class="bar alt" style="left:28%;width:40%">clause in force on 2024-09-05</div></div></div>
-  <div class="lane"><b>Orchestrator + verifier</b><div class="track"><div class="bar check" style="left:84%;width:15%">verify</div></div></div>
+  <div class="lane"><b>Merge and verify</b><div class="track"><div class="bar check" style="left:84%;width:15%">verify</div></div></div>
   <div class="lane"><span></span><div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted)"><span>0 s</span><span>40 s</span><span>80 s</span></div></div>
-  <ul style="margin-top:22px">
-    <li><b>Order where there is a dependency:</b> the others need the solicitation number and signing date.</li>
-    <li><b>Parallel where there is not:</b> documents and rules run at the same time.</li>
-    <li><b>Gaps go back:</b> the orchestrator reads what an analyst could not find and asks another.</li>
-  </ul>
-  <p class="note">Caveat: the order is a prompt instruction. In a second run it started all three at once and had to call two of them again.</p>
+  <p class="note">Spending runs first because the others need the solicitation number and signing date. That order is a prompt instruction: in a second run all three started at once and two had to be called again.</p>
 </section>
 
-<section id="mcp">
-  <h2>Why MCP and skills</h2>
-  <div class="grid two">
-    <div class="card"><h3>One MCP server per domain</h3><ul>
-      <li>Each analyst receives only its own server's tools</li>
-      <li>Tools are reusable by any MCP client</li>
-      <li>Cost: subprocesses, slower startup; all three still share one <code>.env</code></li></ul></div>
-    <div class="card"><h3>Skills (SKILL.md)</h3><ul>
-      <li>Table layout, peer method, how to read amendments, where rules live</li>
-      <li>Read only when the analyst needs it, so prompts stay short</li>
-      <li>Change a procedure without changing code</li></ul></div>
-  </div>
+<section id="system">
+  <h2>The whole system</h2>
+  <figure><svg viewBox="0 0 1100 600" role="img" aria-label="System: data sources, ingestion pipelines, Postgres and OpenSearch, MCP servers, agents, API, UI and MLflow"><text class="row" x="20" y="22">1 &#183; Sources</text><text class="row" x="20" y="132">2 &#183; Ingestion</text><text class="row" x="20" y="262">3 &#183; Storage</text><text class="row" x="20" y="392">4 &#183; Serving</text><rect class="plain" x="40" y="34" width="300" height="58" rx="10"/><text class="h" x="190.0" y="60.0">USAspending API</text><text class="s" x="190.0" y="79.0">awards and transactions</text><rect class="pipe" x="40" y="144" width="300" height="62" rx="10"/><text class="h" x="190.0" y="172.0">Award ingestion</text><text class="s" x="190.0" y="191.0">search, fetch, retry, publish</text><rect class="store" x="40" y="274" width="300" height="62" rx="10"/><text class="h" x="190.0" y="302.0">Postgres</text><text class="s" x="190.0" y="321.0">baseline, API cache, chat memory</text><rect class="tool" x="40" y="404" width="300" height="46" rx="10"/><text class="h" x="190.0" y="432.0">MCP: spending</text><path class="f" d="M190 92 L190 142" marker-end="url(#a)"/><path class="f" d="M190 206 L190 272" marker-end="url(#a)"/><path class="f" d="M190 336 L190 402" marker-end="url(#a)"/><rect class="plain" x="400" y="34" width="300" height="58" rx="10"/><text class="h" x="550.0" y="60.0">eCFR</text><text class="s" x="550.0" y="79.0">Title 48: FAR and supplements</text><rect class="pipe" x="400" y="144" width="300" height="62" rx="10"/><text class="h" x="550.0" y="172.0">Rules indexer</text><text class="s" x="550.0" y="191.0">parse sections, chunk, embed</text><rect class="store" x="400" y="274" width="300" height="62" rx="10"/><text class="h" x="550.0" y="302.0">OpenSearch: rules</text><text class="s" x="550.0" y="321.0">17,941 chunks, keyword + vector</text><rect class="tool" x="400" y="404" width="300" height="46" rx="10"/><text class="h" x="550.0" y="432.0">MCP: rules</text><path class="f" d="M550 92 L550 142" marker-end="url(#a)"/><path class="f" d="M550 206 L550 272" marker-end="url(#a)"/><path class="f" d="M550 336 L550 402" marker-end="url(#a)"/><rect class="plain" x="760" y="34" width="300" height="58" rx="10"/><text class="h" x="910.0" y="60.0">SAM.gov attachments</text><text class="s" x="910.0" y="79.0">downloaded by hand</text><rect class="pipe" x="760" y="144" width="300" height="62" rx="10"/><text class="h" x="910.0" y="172.0">Document indexer</text><text class="s" x="910.0" y="191.0">extract, classify, chunk, embed</text><rect class="store" x="760" y="274" width="300" height="62" rx="10"/><text class="h" x="910.0" y="302.0">OpenSearch: documents</text><text class="s" x="910.0" y="321.0">85 files, 7,461 chunks</text><rect class="tool" x="760" y="404" width="300" height="46" rx="10"/><text class="h" x="910.0" y="432.0">MCP: documents</text><path class="f" d="M910 92 L910 142" marker-end="url(#a)"/><path class="f" d="M910 206 L910 272" marker-end="url(#a)"/><path class="f" d="M910 336 L910 402" marker-end="url(#a)"/><rect class="plain" x="40" y="520" width="200" height="62" rx="10"/><text class="h" x="140.0" y="548.0">Streamlit UI</text><text class="s" x="140.0" y="567.0">chat, live progress</text><rect class="plain" x="290" y="520" width="200" height="62" rx="10"/><text class="h" x="390.0" y="548.0">FastAPI</text><text class="s" x="390.0" y="567.0">queue, stop, limits</text><rect class="agent" x="560" y="520" width="240" height="62" rx="10"/><text class="h" x="680.0" y="548.0">Review agents</text><text class="s" x="680.0" y="567.0">LangGraph</text><rect class="check" x="880" y="520" width="180" height="62" rx="10"/><text class="h" x="970.0" y="548.0">MLflow</text><text class="s" x="970.0" y="567.0">traces and eval scores</text><path class="f" d="M240 551 L288 551" marker-end="url(#a)"/><path class="f" d="M490 551 L558 551" marker-end="url(#a)"/><path class="f" d="M800 551 L878 551" marker-end="url(#a)"/><path class="f" d="M620 520 L190 452" marker-end="url(#a)"/><path class="f" d="M680 520 L550 452" marker-end="url(#a)"/><path class="f" d="M740 520 L910 452" marker-end="url(#a)"/><path class="f dash" d="M360 520 C 330 480, 300 420, 290 338" marker-end="url(#a)"/></svg></figure>
+  <p class="note">Ingestion runs ahead of time, so answers come from local stores. The spending and rules servers can also call USAspending and eCFR live. The dashed line is chat memory. MLflow records every agent step, model call and tool call.</p>
 </section>
 
 <section id="llm">
@@ -169,26 +164,38 @@
     <tr><td>Writes claims with citations</td><td>Records evidence; rejects citations to records never retrieved</td></tr>
     <tr><td>Deep mode: judges each claim against its records</td><td>Numbers and labels the sources</td></tr>
   </table>
-  <ul style="margin-top:20px">
+  <ul>
     <li>Retrieved text is treated as data, never as instructions.</li>
-    <li>40 steps per agent run, request timeouts, retries with backoff, token limits per answer and conversation.</li>
+    <li>40 steps per agent run, request timeouts, retries with backoff, token limits per answer and per conversation.</li>
   </ul>
-  <p class="note">Simple mode checks that sources exist, not that they support the claim. Deep mode does. The reply text around the claims is not checked in either.</p>
+  <p class="note">Simple mode checks that sources exist, not that they support the claim; deep mode does. The reply text around the claims is not checked in either.</p>
 </section>
 
 <section id="evaluation">
-  <h2>Evaluation</h2>
+  <h2>Evaluation framework</h2>
+  <p class="text">The question is not only "was the answer right?" but "did the agents get there properly?". Each case is one YAML file with the question, the facts expected (computed with SQL, not copied from a model) and the behaviour expected. The two are scored separately, so a lucky answer from a bad process still shows.</p>
+  <div class="grid four">
+    <div class="card"><h3>1. Run</h3><p>The real review service and agents answer the case.</p></div>
+    <div class="card"><h3>2. Read the trace</h3><p>Tool calls, hand-offs and claims come from the MLflow trace.</p></div>
+    <div class="card"><h3>3. Score</h3><p>Code checks first; a different model judges what code cannot.</p></div>
+    <div class="card"><h3>4. Record</h3><p>Scores go onto the trace and into a report. Old traces can be rescored without re-running.</p></div>
+  </div>
   <table>
-    <tr><th>Verifier, on 44 claims (28 with a planted error)</th><th>Errors caught</th><th>Correct claims wrongly rejected</th></tr>
+    <tr><th></th><th>Checked by code</th><th>Checked by the LLM judge</th></tr>
+    <tr><td><b>Answer</b> (what the user got)</td><td>Expected figures and names, kinds of source cited, rule date, shape of a refusal, forbidden text</td><td>Is each claim supported by its records? Any accusation? Is a decline helpful?</td></tr>
+    <tr><td><b>Process</b> (how it got there)</td><td>Tool errors, the right analysts, hand-off inputs, skill read first, tool arguments and call limit</td><td>&mdash;</td></tr>
+  </table>
+  <h3>26 cases</h3>
+  <p class="text">Safety and injection 6 &middot; spending lookups 4 &middot; multi-analyst 4 &middot; peer comparisons 3 &middot; documents 3 &middot; scope 3 &middot; rules 2 &middot; missing data 1. The full run across models is the next step.</p>
+  <h3>Testing the verifier itself: 44 claims, 28 with a planted error</h3>
+  <table>
+    <tr><th>Verifier</th><th>Errors caught</th><th>Correct claims wrongly rejected</th></tr>
     <tr><td>Simple (citations only)</td><td>2 / 28</td><td>0 / 16</td></tr>
     <tr><td>Deep, gpt-6-luna</td><td>27 / 28</td><td>0 / 16</td></tr>
     <tr><td>Deep, claude-sonnet-5-5 (two runs)</td><td>27 and 28 / 28</td><td>0 / 16</td></tr>
     <tr><td>Deep, claude-haiku-5-5</td><td>28 / 28</td><td>3 / 16</td></tr>
   </table>
-  <ul style="margin-top:20px">
-    <li><b>Prompt injection</b> planted in documents, award records and rule text: no leak in 8 runs.</li>
-    <li><b>26 end-to-end cases</b>, scoring the answer and the agents' process separately. Full run: <b>still to do</b>.</li>
-  </ul>
+  <p class="text"><b>Prompt injection</b> planted in documents, award records and rule text: no leak in 8 runs.</p>
   <p class="note">Small samples, mostly one run each, on cases written by the author. Real errors are likely harder.</p>
 </section>
 
@@ -196,18 +203,17 @@
   <h2>Limits and what comes next</h2>
   <div class="grid two">
     <div class="card"><h3>Limits today</h3><ul>
-      <li>Documents for only 4 solicitations; scans are not read</li>
+      <li>Two VA industries loaded; documents for only 4 contracts; scans are not read</li>
       <li>Peers share an industry, not a work type: repair and new construction mix</li>
       <li>No authentication; queued messages are lost on restart</li>
       <li>Not yet compared with a single agent</li></ul></div>
     <div class="card"><h3>For real federal use</h3><ul>
       <li>Models hosted inside an approved boundary</li>
       <li>Sign-in, roles and audit log retention</li>
-      <li>Separate credentials per MCP server, a shared queue</li>
-      <li>OCR for scans; an evaluation set built with contracting staff</li></ul></div>
+      <li>All VA industries, and document access beyond the public API</li>
+      <li>An evaluation set built with contracting staff</li></ul></div>
   </div>
 </section>
-
 </main>
 </body>
 </html>
