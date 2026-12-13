@@ -125,8 +125,9 @@ def register_document_tools(server: FastMCP, documents: DocumentService) -> None
     def read_document_pages(
         solicitation_number: str, file_name: str, first_page: int, last_page: int | None = None
     ) -> dict:
-        """Read the full text of pages first_page to last_page (at most 5) of one bid document,
-        for example the pages around a search_documents hit. file_name must be exact (from
+        """Read the full text of pages first_page to last_page of one bid document, for example
+        the pages around a search_documents hit. Limit: 5 pages per call. A wider range is
+        rejected, so split it into several calls (1-5, 6-10, ...). file_name must be exact (from
         list_documents or search_documents). Long reads are cut (see truncated).
         Cite the returned record_id for any claim about what the document says."""
         return guarded(lambda: documents.read_pages(solicitation_number, file_name, first_page, last_page))
