@@ -91,22 +91,27 @@ ORDER BY total_obligation DESC
 LIMIT 5
 ```
 
+The baseline can hold more than one industry (`naics_code`). A ranking or count over all awards mixes them: filter by `naics_code` when the question is about one kind of work, and otherwise say that the result covers every industry loaded.
+
 ## Comparing with similar awards
-Say how many peers the comparison used; fewer than 30 is a small sample, so say so. Never compare across very different sizes: peers are awards whose original obligation is between half and double the award's.
+Say how many peers the comparison used; fewer than 30 is a small sample, so say so. Never compare across industries or very different sizes: peers are awards with the **same `naics_code`** whose original obligation is between half and double the award's.
 
 ### Cost growth
 Use `agent.award_growth`. If the award is missing from it the query returns NULLs: say the comparison is unavailable (under 24 months of history) and do not guess.
 
 ```sql
-WITH me AS (
-  SELECT original_obligation, growth_24m FROM agent.award_growth WHERE piid = '36C77624C0113'
+WITH growth AS (  -- award_growth has no industry code, so take it from awards
+  SELECT g.*, a.naics_code FROM agent.award_growth g JOIN agent.awards a USING (dataset, award_id)
+), me AS (
+  SELECT naics_code, original_obligation, growth_24m FROM growth WHERE piid = '36C77624C0113'
 )
 SELECT count(*) AS peers,
        round(100 * (SELECT growth_24m FROM me), 1) AS award_growth_pct,
        round(100 * percentile_cont(0.5) WITHIN GROUP (ORDER BY g.growth_24m)::numeric, 1) AS peer_median_pct,
        round(100 * avg((g.growth_24m <= (SELECT growth_24m FROM me))::int)::numeric, 0) AS percent_of_peers_at_or_below
-FROM agent.award_growth g, me
-WHERE g.original_obligation BETWEEN me.original_obligation / 2 AND me.original_obligation * 2
+FROM growth g, me
+WHERE g.naics_code = me.naics_code
+  AND g.original_obligation BETWEEN me.original_obligation / 2 AND me.original_obligation * 2
   AND g.piid <> '36C77624C0113'
 ```
 Write "21.3%" only if the query returned 21.3.
@@ -132,7 +137,8 @@ SELECT count(*) AS peers,
        round(100 * avg((p.number_of_offers <= (SELECT number_of_offers FROM me))::int), 1)
          AS pct_of_peers_with_as_few_or_fewer_offers
 FROM awards p, me
-WHERE p.original_obligation BETWEEN me.original_obligation / 2 AND me.original_obligation * 2
+WHERE p.naics_code = me.naics_code
+  AND p.original_obligation BETWEEN me.original_obligation / 2 AND me.original_obligation * 2
   AND p.extent_competed = me.extent_competed
   AND p.piid <> me.piid
 ```
