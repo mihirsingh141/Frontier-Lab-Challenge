@@ -48,7 +48,7 @@ class CallingOrchestrator(Orchestrator):
     """Makes `calls` real (fake) model calls per turn, 200 tokens each, then returns one finding."""
 
     def __init__(self, calls: int | list[int]) -> None:
-        self.plan, self.runs = ([calls] if isinstance(calls, int) else calls), 0
+        self.plan, self.runs, self.made = ([calls] if isinstance(calls, int) else calls), 0, 0
 
     async def investigate(self, question, rejected):
         self.runs += 1
@@ -56,67 +56,44 @@ class CallingOrchestrator(Orchestrator):
         model = UsageModel()
         for _ in range(calls):
             await model.ainvoke("hi")
+            self.made += 1
         return InvestigationResult(
             findings=[Finding(claim="ok", citations=[Citation(source="t", record_id="r1")])],
             evidence={"r1": "record"},
         )
 
 
-def service(orchestrator, turn_limit, conversation_limit, store=None) -> ReviewService:
+def service(orchestrator, turn_limit, store=None) -> ReviewService:
     graph = build_review_graph(orchestrator, CitationVerifier(), build_memory_saver())
-    budget = TokenBudgetConfig(turn_limit=turn_limit, conversation_limit=conversation_limit)
-    return ReviewService(graph, store, budget=budget)
+    return ReviewService(graph, store, budget=TokenBudgetConfig(turn_limit=turn_limit))
 
 
 def test_a_turn_over_its_limit_is_stopped_and_saved_with_a_notice():
     async def scenario():
         store, orchestrator = MemoryConversationStore(), CallingOrchestrator(calls=5)
-        result = await service(orchestrator, 300, 10_000, store).review("q", "c1")
-        return result, await store.turns("c1")
+        result = await service(orchestrator, 300, store).review("q", "c1")
+        return result, await store.turns("c1"), orchestrator.made
 
-    result, turns = asyncio.run(scenario())
+    result, turns, made = asyncio.run(scenario())
     assert result.limit_reached == "turn_limit"
-    assert result.tokens_used == 400  # two calls ran; the third was not made
+    assert made == 2  # two calls of 200 tokens ran; the third was not made
     assert "token limit" in result.answer and "Nothing had been verified" in result.answer
-    assert turns[0].limit_reached == "turn_limit" and turns[0].tokens_used == 400
+    assert turns[0].limit_reached == "turn_limit"
 
 
-def test_a_turn_under_its_limit_is_normal_and_the_conversation_total_grows():
+def test_the_limit_is_per_answer_so_earlier_turns_do_not_count():
     async def scenario():
-        svc = service(CallingOrchestrator(calls=2), 10_000, 10_000)
+        svc = service(CallingOrchestrator(calls=2), 500)  # each turn uses 400
         return [await svc.review("q", "c1"), await svc.review("q2", "c1")]
 
     first, second = asyncio.run(scenario())
-    assert first.limit_reached == "" and first.tokens_used == 400
-    assert second.tokens_used == 800  # kept in the conversation's state between turns
-
-
-def test_a_full_conversation_takes_no_more_turns():
-    async def scenario():
-        orchestrator = CallingOrchestrator(calls=2)
-        svc = service(orchestrator, 10_000, 500)
-        await svc.review("q", "c1")  # 400 of 500
-        await svc.review("q2", "c1")  # starts under the limit, ends over it
-        blocked = await svc.review("q3", "c1")
-        return blocked, orchestrator.runs
-
-    blocked, runs = asyncio.run(scenario())
-    assert blocked.limit_reached == "conversation_limit" and "new thread" in blocked.answer
-    assert runs == 2  # the third question never reached the agent
-
-
-def test_a_new_conversation_starts_from_zero():
-    async def scenario():
-        svc = service(CallingOrchestrator(calls=2), 10_000, 500)
-        await svc.review("q", "c1")
-        return await svc.review("q", "c2")
-
-    assert asyncio.run(scenario()).tokens_used == 400
+    assert first.limit_reached == "" and second.limit_reached == ""
+    assert [f.claim for f in second.findings] == ["ok"]
 
 
 def test_a_stopped_turn_does_not_show_the_previous_turns_findings():
     async def scenario():
-        svc = service(CallingOrchestrator(calls=[1, 5]), 300, 10_000)
+        svc = service(CallingOrchestrator(calls=[1, 5]), 300)
         first = await svc.review("q", "c1")
         return first, await svc.review("q2", "c1")
 

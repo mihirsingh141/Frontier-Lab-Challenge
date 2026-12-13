@@ -25,7 +25,6 @@ st.caption("VA construction contracts. Every claim cites a record; claims that f
 # This copy is only for display; the agent's memory is on the API side.
 st.session_state.setdefault("history", [])  # dicts: role, text, sources, note
 st.session_state.setdefault("conversation_id", None)
-st.session_state.setdefault("usage", None)  # {"used", "limit", "warn_at"} for this conversation
 
 
 
@@ -57,7 +56,6 @@ def open_conversation(conversation_id: str) -> None:
         ]
     st.session_state.history = history
     st.session_state.conversation_id = conversation_id
-    st.session_state.usage = response.json()["usage"]
 
 
 @st.fragment(run_every=2)
@@ -110,7 +108,6 @@ def model_picker() -> None:
 
 
 VERIFICATION = {"simple": "Simple", "deep": "Deep"}
-HANDOFF_MAX_CHARS = 20_000  # the API checks this too
 
 
 def verification_picker() -> None:
@@ -126,68 +123,14 @@ def verification_picker() -> None:
     )
 
 
-def conversation_full() -> bool:
-    usage = st.session_state.usage
-    return bool(usage) and usage["used"] >= usage["limit"]
-
-
-def token_usage() -> None:
-    """How much of the conversation's token budget is used, with the handoff notes once it
-    is getting long. A full conversation takes no more messages."""
-    usage, conversation_id = st.session_state.usage, st.session_state.conversation_id
-    if not usage or not conversation_id:
-        return
-    share = min(usage["used"] / usage["limit"], 1.0)
-    st.progress(share, text=f"Tokens: {usage['used']:,} of {usage['limit']:,}")
-    if share < usage["warn_at"]:
-        return
-    if conversation_full():
-        st.warning("This conversation has used its token budget. Download the notes and start a new conversation with them.")
-    else:
-        st.info("This conversation is getting long. You can carry on in a new one with the notes below.")
-    try:
-        response = httpx.get(f"{API_URL}/conversations/{conversation_id}/handoff", timeout=10)
-        response.raise_for_status()
-    except httpx.HTTPError:
-        st.caption("Could not build the handoff notes.")
-        return
-    st.download_button(
-        "Download handoff notes", response.text, file_name=f"handoff-{conversation_id[:8]}.md",
-        mime="text/markdown", use_container_width=True,
-    )
-
-
-def handoff_upload() -> None:
-    """Notes from an earlier conversation, sent with the first message of a new one."""
-    if st.session_state.conversation_id:
-        return
-    uploaded = st.file_uploader(
-        "Continue from handoff notes", type=["md"], key="handoff_file",
-        help="A .md file downloaded from an earlier conversation. It is sent with your first message and read as background, not as evidence.",
-    )
-    if uploaded is not None and uploaded.size > HANDOFF_MAX_CHARS:
-        st.error(f"That file is too large (over {HANDOFF_MAX_CHARS:,} characters).")
-
-
-def attached_notes() -> str | None:
-    """The uploaded notes' text, only for the first message of a conversation."""
-    uploaded = st.session_state.get("handoff_file")
-    if uploaded is None or st.session_state.conversation_id or uploaded.size > HANDOFF_MAX_CHARS:
-        return None
-    return uploaded.getvalue().decode("utf-8", errors="replace")
-
-
 def sidebar() -> None:
     with st.sidebar:
         if st.button("New conversation", use_container_width=True):
             st.session_state.history = []
             st.session_state.conversation_id = None
-            st.session_state.usage = None
         model_picker()
         verification_picker()
         st.caption(f"Conversation: {st.session_state.conversation_id or 'not started'}")
-        token_usage()
-        handoff_upload()
         st.divider()
         conversations = past_conversations()
         if conversations is None:
@@ -299,7 +242,6 @@ def open_stream(question: str | None):
             "model": st.session_state.get("model"),  # None: the API's default
             # None if the user deselected both options: fall back to simple
             "verification": st.session_state.get("verification") or "simple",
-            "handoff": attached_notes(),
         }
         return httpx.stream("POST", f"{API_URL}/reviews/stream", json=payload, timeout=timeout)
     return httpx.stream("GET", f"{API_URL}/reviews/{st.session_state.conversation_id}/stream", timeout=timeout)
@@ -372,7 +314,6 @@ class LiveView:
                 note += f" · {event['rejected_count']} claim(s) failed verification and were left out"
             if event.get("limit_reached") == "turn_limit":
                 note += " · stopped at the token limit for one answer"
-            st.session_state.usage = event["usage"]
             reply = {"role": "assistant", "text": event["answer"], "sources": sources_of(event),
                      "note": note, "steps": self.steps}
         elif event["type"] == "stopped":
@@ -399,8 +340,6 @@ def follow(question: str | None = None) -> None:
                 response.read()
                 # 429, 502 and 503 carry a message written for the user
                 known = response.status_code in (429, 502, 503)
-                if response.status_code == 422 and st.session_state.get("handoff_file"):
-                    raise ReviewFailed("The notes file was not accepted: it must be a handoff file from this app.")
                 raise ReviewFailed(f"HTTP {response.status_code}: " + (response.json()["detail"] if known else "Request rejected."))
             for line in response.iter_lines():
                 if line and not view.handle(json.loads(line)):
@@ -417,14 +356,8 @@ sidebar()
 for message in st.session_state.history:
     show(message)
 
-full = conversation_full()
-question = st.chat_input(
-    "This conversation is full: start a new one" if full else "Ask about a contract",
-    max_chars=1000, disabled=full,
-) or st.session_state.pop("pending", None)
-if question and full:
-    st.error("This conversation has used its token budget. Start a new conversation.")
-elif question:
+question = st.chat_input("Ask about a contract", max_chars=1000) or st.session_state.pop("pending", None)
+if question:
     follow(question)  # runs now, or waits behind a message that is still running
 elif st.session_state.conversation_id:
     follow()  # reconnect: shows anything still running or waiting in this conversation

@@ -67,10 +67,9 @@ Streamlit UI  --HTTP (JSON lines)-->  FastAPI
 ## Guardrails
 
 - Read-only tools. The SQL tool connects as a database role that can only read the `agent` schema.
-- All retrieved text is treated as untrusted data. Handoff notes are leads to check, never evidence.
-- Limits: 40 steps per agent run, request timeouts, 3 queued messages per conversation, and token
-  limits per answer and per conversation (`token_budget`; the values are guesses).
-- A conversation at its limit can be continued in a new one with downloadable handoff notes.
+- All retrieved text is treated as untrusted data.
+- Limits: 40 steps per agent run, request timeouts, 3 queued messages per conversation, and a token
+  limit per answer (`token_budget`; the value is a guess). Long histories are summarized.
 - API calls retry with backoff and jitter; a stale cached copy is used when an API is down.
 - Questions outside VA construction contracts are declined (a prompt rule, so not guaranteed).
 
@@ -145,7 +144,7 @@ authentication and listens on localhost.
 |---|---|
 | `POST /reviews`, `POST /reviews/stream` | One chat turn; the stream reports each step as a JSON line |
 | `GET /reviews/{id}/stream`, `POST /reviews/{id}/cancel` | Reconnect to a conversation; stop it |
-| `GET /conversations`, `GET /conversations/{id}`, `GET /conversations/{id}/handoff` | History and handoff notes |
+| `GET /conversations`, `GET /conversations/{id}` | History |
 | `GET /models`, `GET /health` | Available models; health |
 | `POST /ingestions`, `GET /ingestions/{run_id}`, `POST /ingestions/{run_id}/resume` | Build the award baseline |
 

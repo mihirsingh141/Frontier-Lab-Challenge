@@ -181,14 +181,11 @@ class ModelsConfig(BaseModel):
 
 
 class TokenBudgetConfig(BaseModel):
-    """Token limits. Counted from each model call's reported usage (input plus output),
+    """The token limit for one answer. Counted from each model call's reported usage (input plus output),
     for the orchestrator, the analysts and the verifier together."""
 
     # One answer: a runaway loop is stopped before its next model call
     turn_limit: PositiveInt = 250_000
-    # One conversation, all its turns together: past this it must continue in a new thread
-    conversation_limit: PositiveInt = 1_000_000
-    warn_at: float = 0.75  # the UI warns once a conversation has used this share of its limit
 
 
 class AppConfig(BaseModel):

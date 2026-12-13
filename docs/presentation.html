@@ -114,7 +114,7 @@
         <li><b>Combines them in one brief:</b> agents work in sequence where one needs another's result, in parallel where not</li>
         <li><b>Checks every claim:</b> citations verified by code, or each claim read against its records by a model</li>
         <li><b>Says what it could not find</b>, and leaves the judgment on fraud or waste to the reviewer</li>
-        <li><b>Holds a conversation:</b> follow-ups, history, live progress, stop, and handoff to a new thread</li>
+        <li><b>Holds a conversation:</b> follow-ups, history, live progress and stop</li>
       </ul>
     </div>
   </div>
@@ -167,7 +167,7 @@
   </table>
   <ul>
     <li>Retrieved text is treated as data, never as instructions.</li>
-    <li>40 steps per agent run, request timeouts, retries with backoff, token limits per answer and per conversation.</li>
+    <li>40 steps per agent run, request timeouts, retries with backoff, a token limit per answer.</li>
   </ul>
   <p class="note">Simple mode checks that sources exist, not that they support the claim; deep mode does. The reply text around the claims is not checked in either.</p>
 </section>
@@ -176,13 +176,13 @@
   <h2>Built into the chat</h2>
   <div class="grid">
     <div class="card"><h3>Token budget per answer</h3><p>Every model call in a turn is counted, the analysts' included. At 250,000 tokens the turn stops before its next call and shows only what already passed checks.</p></div>
-    <div class="card"><h3>Long conversations</h3><p>Past 60,000 tokens of history, older turns are summarized so each call stays small. The UI shows how much of the conversation limit is used.</p></div>
-    <div class="card"><h3>Handoff notes</h3><p>Near the limit, download the questions, verified findings and sources as a Markdown file and upload it to a new thread. The notes are leads to re-check, never evidence.</p></div>
+    <div class="card"><h3>Long conversations</h3><p>Past 60,000 tokens of history, older turns are summarized, so follow-ups keep working and each model call stays small.</p></div>
+    <div class="card"><h3>Numbered sources</h3><p>Each claim carries source numbers. Code labels them from the stored records: an award, a database query, a rule section or a document page.</p></div>
     <div class="card"><h3>Queue, stop, reconnect</h3><p>Messages sent while an answer is running wait their turn. An answer can be stopped, and finishes and saves even if the tab closes.</p></div>
     <div class="card"><h3>Live progress and history</h3><p>Each hand-off and tool call appears as it happens. Past conversations are kept in Postgres and can be continued.</p></div>
     <div class="card"><h3>Choice per message</h3><p>Pick the model (OpenAI or Anthropic) and simple or deep verification for each question.</p></div>
   </div>
-  <p class="note">The token limits are starting values, not yet tuned from real traces. When a public API is down, a cached copy is used.</p>
+  <p class="note">The token limit is a starting value, not yet tuned from real traces. When a public API is down, a cached copy is used.</p>
 </section>
 
 <section id="evaluation">

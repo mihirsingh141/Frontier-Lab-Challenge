@@ -18,11 +18,9 @@ models:
 summarize_at_tokens: 60000
 keep_messages: 10
 
-# Token limits (guesses: one eval case used about 30,000 tokens; tune from real traces)
+# Token limit (a guess: one eval case used about 30,000 tokens; tune from real traces)
 token_budget:
   turn_limit: 250000  # one answer; a turn over this is stopped before its next model call
-  conversation_limit: 1000000  # one conversation; past this, continue in a new thread
-  warn_at: 0.75
 
 # USAspending ingestion
 ingestion:

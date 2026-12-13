@@ -21,7 +21,7 @@ This assistant answers questions about VA construction contracts and assembles c
 - **Orchestrator and three analysts** (spending, rules, documents), each reading its own skills, with hand-offs of dates and solicitation numbers between them.
 - **One MCP server per domain** (`--domain spending|rules|documents`); each analyst receives only its own server's tools (2026-12-12). All three still read the same `.env`, so credentials are not truly separated.
 - **Verification:** citation check (simple) and a deep check where a model reads each claim next to its cited records. Picked per message in the UI.
-- **Guardrails:** read-only tools and database role, input validation, scope rule, step limits, timeouts, retries with backoff, stale cache fallback, token limits per answer and per conversation, handoff notes to continue in a new thread.
+- **Guardrails:** read-only tools and database role, input validation, scope rule, step limits, timeouts, retries with backoff, stale cache fallback, a token limit per answer (the conversation limit and handoff notes were removed 2026-12-13).
 - **Evaluation:** 26 golden cases (answer and process scored apart, plus an LLM judge), four of them planting injections in tool results (`eval/poison.py`); a separate planted-error test for the verifiers (`eval/verifier_eval.py`, 44 claims). Results are in `eval/results/`.
 - **Observability:** every agent step, model call and tool call traced in MLflow.
 
@@ -195,7 +195,7 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 | Off-topic requests declined | Built: scope rule in the orchestrator prompt (7 of 8 live checks as intended; a DoD question got the generic decline instead of naming the VA-only data) |
 | Step limit (40 per agent run), per-request timeouts, retries with backoff and jitter, stale cache when an API is down | Built |
 | Queue cap per conversation, Stop, turns that survive a closed tab | Built |
-| Token limit per answer and per conversation, handoff notes to continue | Built 2026-12-11 |
+| Token limit per answer | Built 2026-12-11 |
 | About 20 golden cases (figures, citations, hand-offs, refusals, planted injection); compare models | 26 cases written (`eval/cases/`, one file each, 4 of them planting injections in tool results), answer and process scored apart; first full run next |
 | Trace of every agent step, tool call, latency and token count (MLflow) | Built |
 | Live progress in the UI (hand-offs, tool calls, verifier) | Built |

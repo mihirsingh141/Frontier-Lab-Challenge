@@ -17,7 +17,7 @@ class SlowService:
     def release(self, question):
         self.gates.setdefault(question, asyncio.Event()).set()
 
-    async def review(self, question, conversation_id, on_step=None, handoff=None):
+    async def review(self, question, conversation_id, on_step=None):
         self.started.append(question)
         if on_step:
             on_step(ProgressStep(kind="tool", agent="Spending analyst", text=f"working on {question}", at=0.0))

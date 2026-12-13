@@ -34,7 +34,6 @@ CREATE TABLE IF NOT EXISTS chat.turns (
     PRIMARY KEY (conversation_id, turn)
 );
 ALTER TABLE chat.turns ADD COLUMN IF NOT EXISTS sources jsonb NOT NULL DEFAULT '[]';
-ALTER TABLE chat.turns ADD COLUMN IF NOT EXISTS tokens_used integer NOT NULL DEFAULT 0;
 ALTER TABLE chat.turns ADD COLUMN IF NOT EXISTS limit_reached text NOT NULL DEFAULT ''
 """
 
@@ -61,16 +60,16 @@ class PostgresConversationStore(ConversationStore):
             await db.execute(
                 """INSERT INTO chat.turns
                        (conversation_id, turn, question, answer, findings, sources, rejected_count,
-                        tokens_used, limit_reached)
+                        limit_reached)
                    SELECT %(id)s, coalesce(max(turn), 0) + 1, %(question)s, %(answer)s,
-                          %(findings)s, %(sources)s, %(rejected)s, %(tokens)s, %(limit)s
+                          %(findings)s, %(sources)s, %(rejected)s, %(limit)s
                    FROM chat.turns WHERE conversation_id = %(id)s""",
                 {
                     "id": conversation_id, "question": question, "answer": result.answer,
                     "findings": Jsonb([f.model_dump(mode="json") for f in result.findings]),
                     "sources": Jsonb([s.model_dump(mode="json") for s in result.sources]),
                     "rejected": len(result.rejected),
-                    "tokens": result.tokens_used, "limit": result.limit_reached,
+                    "limit": result.limit_reached,
                 },
             )
 
@@ -95,7 +94,7 @@ class PostgresConversationStore(ConversationStore):
             if not found:
                 return None
             cursor = await db.execute(
-                """SELECT question, answer, findings, sources, rejected_count, tokens_used, limit_reached,
+                """SELECT question, answer, findings, sources, rejected_count, limit_reached,
                           created_at
                    FROM chat.turns WHERE conversation_id = %s ORDER BY turn""",
                 (conversation_id,),

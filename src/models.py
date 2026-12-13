@@ -81,10 +81,7 @@ class ReviewResult(BaseModel):
     findings: list[Finding]
     rejected: list[Rejection]
     sources: list[Source] = []
-    # Tokens this conversation has used in all, after this turn
-    tokens_used: int = 0
-    # Why the answer is not a normal one: "turn_limit" (stopped part way) or
-    # "conversation_limit" (not started: the conversation has used its budget)
+    # "turn_limit" if the answer was stopped part way at the token limit for one answer
     limit_reached: str = ""
 
 
@@ -105,6 +102,5 @@ class ConversationTurn(BaseModel):
     findings: list[Finding] = []
     sources: list[Source] = []
     rejected_count: int = 0
-    tokens_used: int = 0  # the conversation's total after this turn
     limit_reached: str = ""
     created_at: datetime

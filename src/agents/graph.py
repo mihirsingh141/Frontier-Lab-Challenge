@@ -24,7 +24,6 @@ class ReviewState(TypedDict):
     evidence: dict[str, str]  # so follow-ups can cite records fetched earlier
     unreported: list[Rejection]  # final rejections the agent has not been told about yet
     stopped: str  # a question stopped before its answer; told to the agent next turn
-    tokens_used: int  # this conversation's total, for the conversation limit
     # Reset every turn
     question: str
     reply: str  # the agent's latest chat text, not yet checked
@@ -46,7 +45,7 @@ def stopped_note(question: str) -> str:
 
 
 def new_turn(question: str) -> dict:
-    # evidence, unreported, stopped and tokens_used are left out on purpose: the checkpointer keeps them
+    # evidence, unreported and stopped are left out on purpose: the checkpointer keeps them
     return {
         "question": question, "reply": "", "findings": [], "verified": [],
         "rejected": [], "attempts": 0, "unchecked": [], "answer": "", "sources": [],
