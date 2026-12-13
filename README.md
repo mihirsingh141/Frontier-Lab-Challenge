@@ -227,6 +227,9 @@ Details and alternatives are in [DECISIONS.md](DECISIONS.md).
 
 - Run the full evaluation on several models, repeated, and compare with a single-agent baseline.
 - Check the reply text, and retry a failed deep check before giving up.
+- Make second passes cheaper: an analyst sent back starts fresh and may re-read pages. Pass it a
+  short note of what was already read and found. Carrying its whole history would cost more, since
+  history is resent at every step.
 - For a real deployment: authentication and roles, separate credentials per MCP server, a shared
   queue, OCR for scans, models hosted inside an approved boundary, and audit log retention.
 
