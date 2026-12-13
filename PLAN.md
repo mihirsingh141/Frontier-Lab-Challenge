@@ -34,7 +34,7 @@ This assistant answers questions about VA construction contracts and assembles c
 **Remaining, in order:**
 
 1. **Full evaluation run** of all 26 cases on at least two models; report failures honestly. Known: `three-analysts` fails process checks (orchestrator starts the document and rules analysts before the spending analyst has returned the dates, and uses 18 data calls against a limit of 16).
-2. **README** (problem, users, impact, architecture, how the LLM is used, trade-offs, limitations, next steps) and a **clean-clone check** that it runs from the README steps.
+2. **Clean-clone check** that the project runs from the README steps (the README was rewritten 2026-12-12).
 3. **Demo path** of 2-3 questions with warm caches, and a **recorded backup**.
 4. **UI input lock:** re-check live (probably fixed by the queue; the earlier check was interrupted).
 5. **Dec 14:** dry run and deep-dive practice; notify Aditi once complete.
