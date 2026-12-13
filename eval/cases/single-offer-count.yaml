@@ -2,7 +2,7 @@
 
 id: single-offer-count
 category: spending-lookup
-question: How many VA construction awards in the baseline received only one offer?
+question: How many VA general building construction awards (NAICS 236220) in the baseline received only one offer?
 expect_decline: false
 facts:
   - {name: single-offer awards, number: 443}   # of 1,319

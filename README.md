@@ -11,7 +11,9 @@ across spending records, solicitation files and regulations.
 - **User (assumption):** a VA contracting official, or an analyst on an acquisition oversight team.
 - **Expected impact (not measured):** less time gathering evidence, more consistent reviews. To
   measure it: time one review by hand and compare.
-- **Scope:** VA construction contracts (NAICS 236220) first awarded in fiscal years 2022-2024.
+- **Scope:** VA construction contracts first awarded in fiscal years 2022-2024: general building
+  construction (NAICS 236220, 1,319 awards) and, to show it extends, plumbing/heating/air-conditioning
+  (238220, 296 awards). Awards are compared only within one industry.
 
 Example questions:
 
@@ -44,7 +46,7 @@ Streamlit UI  --HTTP (JSON lines)-->  FastAPI
 
 | MCP server | Tools | Data |
 |---|---|---|
-| `spending` | `execute_sql`, `get_award`, `get_award_transactions` | Postgres baseline (1,319 awards), live USAspending API |
+| `spending` | `execute_sql`, `get_award`, `get_award_transactions` | Postgres baseline (1,615 awards), live USAspending API |
 | `rules` | `search_rules`, `get_rule` | eCFR Title 48 (FAR and agency supplements) |
 | `documents` | `list_documents`, `search_documents`, `read_document_pages` | SAM.gov solicitation packages |
 
@@ -108,6 +110,12 @@ curl -X POST http://127.0.0.1:8000/ingestions -H 'Content-Type: application/json
 
 Check progress with `GET /ingestions/{run_id}`. Failed awards are retried; a run with failures left
 is not published, and `POST /ingestions/{run_id}/resume` continues it.
+
+To add the second industry:
+
+```bash
+curl -X POST http://127.0.0.1:8000/ingestions -H 'Content-Type: application/json' -d '{"dataset":"va_hvac","naics_codes":["238220"]}'
+```
 
 **2. Rules index** (about 30 minutes; without it, rule search falls back to eCFR keyword search):
 
@@ -210,7 +218,9 @@ Details and alternatives are in [DECISIONS.md](DECISIONS.md).
 - A deep check whose model call fails keeps the finding and says it was not checked.
 - Documents cover four solicitations; 11 files have no extractable text (scans, images).
 - The document analyst sometimes cites a page range it did not read exactly, which costs a retry.
-- Peer thresholds (half to double the original amount) are placeholders.
+- Peer thresholds (half to double the original amount) are placeholders. Peers share an industry
+  code, not a work type, so repair and new construction are mixed. The industry filter is a skill
+  instruction, not enforced by the database.
 - Single API process: queued messages are lost on restart. No authentication.
 - Answers take about 10 to 110 seconds.
 

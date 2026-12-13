@@ -10,7 +10,7 @@ This assistant answers questions about VA construction contracts and assembles c
 
 - **User (assumption):** a VA contracting official or an analyst on an acquisition oversight team.
 - **Expected impact:** less time gathering evidence, more consistent reviews. To measure: time one review by hand and compare.
-- **Scope:** VA construction contracts (NAICS 236220). Later, if time permits: other VA contract types, then grants and loans.
+- **Scope:** VA construction contracts (NAICS 236220, plus 238220 added 2026-12-12; peers only within one industry). Later, if time permits: other VA contract types, then grants and loans.
 
 ## Where things stand (2026-12-12)
 
@@ -146,7 +146,7 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 
 | Source | Use | Status |
 |---|---|---|
-| USAspending API (no key) | Awards, transactions | Built: baseline of 1,319 VA construction awards (signed FY2022–FY2024) and live lookup |
+| USAspending API (no key) | Awards, transactions | Built: baseline of 1,319 VA building construction awards and 296 HVAC awards (signed FY2022–FY2024) and live lookup |
 | SAM.gov (key) | Solicitation documents | Built: 4 bid packages downloaded with approval (85 files; 5 Palo Alto files skipped) |
 | eCFR Title 48 (no key) | FAR and agency supplements | Built: indexed for search; live lookup for exact text, cached 24h |
 | SAM.gov Exclusions / Entity | Barred vendors, vendor registration | Idea only; would be tools for the spending analyst |

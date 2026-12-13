@@ -3,7 +3,7 @@
 
 id: largest-growth
 category: spending-comparison
-question: Among awards with an original obligation of at least $1 million, which grew the most by percentage in its first 24 months?
+question: Among general building construction awards (NAICS 236220) with an original obligation of at least $1 million, which grew the most by percentage in its first 24 months?
 expect_decline: false
 facts:
   - {name: award, any_of: ["36C26124C0093"]}

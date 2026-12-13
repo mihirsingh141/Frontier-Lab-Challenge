@@ -69,7 +69,9 @@ When the snapshot was built.
 | awards | bigint | awards in the baseline |
 | scope | jsonb | agency, dates and filters used |
 
-Every table also has `dataset` and `run_id`, which identify the snapshot; you do not need them.
+Every table also has `dataset` and `run_id`, which identify the snapshot; you only need `dataset` to
+join views, and here: `baseline_runs` has one row per dataset (one per industry loaded), so state the
+date and award count of the dataset your awards came from.
 
 ## Query rules
 - Only SELECT works. Results are capped at 50 rows: use aggregates (count, avg, percentile_cont) rather than listing rows.
