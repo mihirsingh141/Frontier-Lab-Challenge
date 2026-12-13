@@ -1,5 +1,6 @@
 """Starts the MCP server as a subprocess and hands its tools to the agents."""
 
+import os
 import sys
 from contextlib import AsyncExitStack
 from pathlib import Path
@@ -10,6 +11,7 @@ from langchain_mcp_adapters.interceptors import MCPToolCallRequest
 from langchain_mcp_adapters.tools import load_mcp_tools
 
 from src.agents.evidence import current_recorder
+from src.config import Settings
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -27,6 +29,15 @@ async def record_evidence(request: MCPToolCallRequest, handler):
 
 SERVERS = ("spending", "rules", "documents")  # python -m src.mcp_server --domain <name>
 ToolsByServer = dict[str, list[BaseTool]]
+
+
+def server_env() -> dict[str, str]:
+    """The app's own settings that are set as environment variables. A server subprocess gets
+    only HOME, PATH and the like by default, so without this it would see keys and hostnames
+    from .env but not from the environment (which is how Docker passes them). Only our
+    settings are passed, not the whole environment."""
+    ours = {name.upper() for name in Settings.model_fields}
+    return {name: value for name, value in os.environ.items() if name.upper() in ours}
 
 
 class McpToolbox:
@@ -48,6 +59,7 @@ class McpToolbox:
                 "command": sys.executable,
                 "args": ["-m", "src.mcp_server", "--domain", name],
                 "cwd": str(PROJECT_ROOT),  # so the server finds config/ and .env
+                "env": server_env(),
             }
             for name in servers
         })

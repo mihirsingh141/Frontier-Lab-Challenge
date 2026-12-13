@@ -152,3 +152,14 @@ def test_the_client_and_the_server_agree_on_the_domains():
 
     assert set(client_servers) == set(server_builders)
     assert {s for servers in SERVERS_BY_AGENT.values() for s in servers} <= set(server_builders)
+
+
+def test_servers_receive_our_settings_from_the_environment_and_nothing_else(monkeypatch):
+    from src.agents.mcp_tools import server_env
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("POSTGRES_HOST", "postgres")
+    monkeypatch.setenv("SOMETHING_ELSE", "x")
+    env = server_env()
+    assert env["OPENAI_API_KEY"] == "test-key" and env["POSTGRES_HOST"] == "postgres"
+    assert "SOMETHING_ELSE" not in env

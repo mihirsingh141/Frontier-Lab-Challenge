@@ -125,6 +125,9 @@ make index-documents ARGS="--max-awards 4 --solicitations 36C26124R0053,36C24222
 (`documents.source: sam_api` with `SAM_API_KEY` downloads them instead, but SAM.gov's public API
 returns active notices only, so it reaches few of these awards.)
 
+Steps 2 and 3 are optional to try it: without the rules index, rule search uses eCFR keyword search,
+and without the document index the answer says the solicitation text was not available.
+
 The database password in `config/config.yaml` is for local development only. The API has no
 authentication and listens on localhost.
 
