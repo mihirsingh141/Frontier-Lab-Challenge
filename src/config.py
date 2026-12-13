@@ -10,7 +10,8 @@ CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "config.yaml"
 class Settings(BaseSettings):
     """Secrets and deployment settings, from environment variables or .env."""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # env_ignore_empty: a blank "OPENAI_API_KEY=" copied from .env.example means "not set"
+    model_config = SettingsConfigDict(env_file=".env", env_ignore_empty=True, extra="ignore")
 
     # SecretStr keeps keys out of logs and error messages
     anthropic_api_key: SecretStr | None = None

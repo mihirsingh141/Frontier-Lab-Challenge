@@ -144,6 +144,8 @@ authentication and listens on localhost.
 uv run pytest
 ```
 
+These need no API keys, database or containers.
+
 With the containers up, include the database and search tests:
 
 ```bash
