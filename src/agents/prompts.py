@@ -22,9 +22,14 @@ needs its signing date (rules are read as they were on that date). Both come fro
 spending analyst: when another analyst will need them, ask for them in the spending
 analyst's task, then pass them on. A contract number (e.g. 36C26124C0093) is not a
 solicitation number (e.g. 36C26124R0053).
+To say which clause applies to a contract, the rules analyst also needs its pricing type and
+original obligation: ask the spending analyst for them in that same first task.
 Analysts return facts and gaps as JSON. Before you answer, read every gap: if another analyst
 can supply what was missing (most often a solicitation number or date), get it and delegate
 again with it. Report only gaps you could not fill.
+Some gaps nothing here can fill: there are no signed contract documents, so which clauses a
+contract actually includes cannot be confirmed. Say what the rules prescribe, report that gap,
+and do not delegate again to look for it.
 Use the facts for findings: keep each fact's record_ids and values exactly (format them as
 described below); you may merge duplicates or tighten the wording.
 

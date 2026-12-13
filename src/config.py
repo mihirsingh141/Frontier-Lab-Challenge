@@ -185,7 +185,7 @@ class TokenBudgetConfig(BaseModel):
     for the orchestrator, the analysts and the verifier together."""
 
     # One answer: a runaway loop is stopped before its next model call
-    turn_limit: PositiveInt = 250_000
+    turn_limit: PositiveInt = 500_000
 
 
 class AppConfig(BaseModel):
