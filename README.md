@@ -243,5 +243,6 @@ Details and alternatives are in [DECISIONS.md](DECISIONS.md).
 | `src/skills/` | SKILL.md files, one folder per analyst |
 | `src/utils/` | Swappable parts behind base classes: models, database, search stores, tracing, chat memory |
 | `eval/` | Golden cases, scorer, verifier test, results |
+| `docs/` | `presentation.html`: the slides, including the architecture diagram (arrow keys to move) |
 | `tests/` | Tests |
 | `config/config.yaml` | Models, limits, indexes |
