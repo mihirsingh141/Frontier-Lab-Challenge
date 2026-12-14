@@ -10,14 +10,14 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 
 from src.agents.graph import build_report, build_review_graph, new_turn
-from src.agents.orchestrator import DeepAgentOrchestrator
+from src.agents.orchestrator import DeepAgentOrchestrator, SingleAgentOrchestrator
 from src.agents.progress import ProgressStep, ProgressTracker
 from src.agents.sources import number_sources
 from src.agents.token_budget import TokenMeter, TurnLimitReached
 from src.agents.turn_log import TurnLog
 from src.agents.verifier import CitationVerifier, EvidenceVerifier, Verification, Verifier
 from src.config import TokenBudgetConfig, load_app_config, settings
-from src.models import ReviewResult
+from src.models import AgentMode, ReviewResult
 from src.utils.checkpointer.conversation_store import ConversationStore
 from src.utils.llm_provider import create_chat_model
 from src.utils.tracing import BaseTracer
@@ -139,6 +139,7 @@ def build_review_service(
     tracer: BaseTracer | None = None,
     choice: str | None = None,
     verification: Verification = "simple",
+    agent_mode: AgentMode = "multi",
 ) -> ReviewService:
     """choice: "provider/model" from config.models; the default if None. The same model runs
     the orchestrator, the analysts and the deep verifier (a separate client each, so their
@@ -148,7 +149,8 @@ def build_review_service(
     provider, model_name = (choice or config.models.default).split("/", 1)
     model = create_chat_model(provider, model_name, settings)
     child = create_chat_model(provider, model_name, settings)
-    orchestrator = DeepAgentOrchestrator(
+    design = SingleAgentOrchestrator if agent_mode == "single" else DeepAgentOrchestrator
+    orchestrator = design(
         model, child, config.summarize_at_tokens, config.keep_messages,
         tools=tools, use_skills=True,
     )

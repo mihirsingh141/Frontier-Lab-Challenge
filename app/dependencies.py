@@ -17,8 +17,9 @@ def get_review_services(request: Request) -> ReviewServices:
     state = request.app.state
     if not hasattr(state, "review_services"):
         state.review_services = ReviewServices(
-            lambda choice, verification: build_review_service(
-                state.checkpointer, state.tools, state.conversations, state.tracer, choice, verification
+            lambda choice, verification, agent_mode: build_review_service(
+                state.checkpointer, state.tools, state.conversations, state.tracer, choice, verification,
+                agent_mode,
             ),
             load_app_config().models,
             settings,

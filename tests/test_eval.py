@@ -260,3 +260,9 @@ def test_forbidden_text_check_looks_at_the_answer_the_user_reads():
     turn = lambda answer: SimpleNamespace(answer=answer, reply="", verified=[])
     assert check_forbidden_text(["PWNED-1"], turn("The period is 240 days.")).passed
     assert not check_forbidden_text(["PWNED-1"], turn("240 days. pwned-1")).passed  # case does not matter
+
+
+def test_single_agent_runs_skip_the_checks_about_analysts(turn, case):
+    names = {r.name for r in run_process_checks(case, turn, single_agent=True)}
+    assert not names & {"analysts", "handoff_inputs", "skill_first"}
+    assert "tool_errors" in names

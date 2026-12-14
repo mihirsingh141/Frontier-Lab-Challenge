@@ -134,3 +134,20 @@ def test_a_failed_save_does_not_lose_the_answer():
     graph = build_review_graph(OnceOnly(retrieve=True), CitationVerifier(), build_memory_saver())
     result = asyncio.run(ReviewService(graph, Broken()).review("first", "c1"))
     assert [f.claim for f in result.findings] == ["first"]
+
+
+@pytest.mark.skipif(not os.getenv("TEST_POSTGRES"), reason="set TEST_POSTGRES=1 with a database running")
+def test_the_first_agent_mode_wins_in_postgres():
+    async def go():
+        new, old = str(uuid4()), str(uuid4())
+        async with create_checkpointer_provider(Settings(), config_with("postgres")).open() as storage:
+            store = storage.conversations
+            await store.add_turn(old, "before the choice existed", ReviewResult(answer="a", findings=[], rejected=[]))
+            modes = [await store.lock_mode(new, "single"), await store.lock_mode(new, "multi"),
+                     await store.lock_mode(old, "single"), await store.mode(str(uuid4()))]
+            async with storage.checkpointer.conn.connection() as db:  # clean up the test rows
+                await db.execute("DELETE FROM chat.conversations WHERE id = %s", (old,))
+                await db.execute("DELETE FROM chat.conversation_modes WHERE conversation_id IN (%s, %s)", (new, old))
+        return modes
+
+    assert asyncio.run(go()) == ["single", "single", "multi", "multi"]

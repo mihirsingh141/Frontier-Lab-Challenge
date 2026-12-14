@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from src.models import ConversationSummary, ConversationTurn
+from src.models import AgentMode, ConversationSummary, ConversationTurn
 
 
 class ConversationList(BaseModel):
@@ -9,4 +9,5 @@ class ConversationList(BaseModel):
 
 class ConversationDetail(BaseModel):
     id: str
+    agent_mode: AgentMode
     turns: list[ConversationTurn]

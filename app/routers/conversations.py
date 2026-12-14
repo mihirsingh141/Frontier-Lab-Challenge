@@ -26,4 +26,6 @@ async def get_conversation(
     turns = await store.turns(str(conversation_id))
     if turns is None:
         raise HTTPException(404, "No conversation with that id.")
-    return ConversationDetail(id=str(conversation_id), turns=turns)
+    return ConversationDetail(
+        id=str(conversation_id), agent_mode=await store.mode(str(conversation_id)), turns=turns
+    )

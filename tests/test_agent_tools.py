@@ -7,9 +7,10 @@ import pytest
 from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_core.tools import tool
 from langchain_openai import ChatOpenAI
 
-from src.agents.orchestrator import DeepAgentOrchestrator
+from src.agents.orchestrator import DeepAgentOrchestrator, SingleAgentOrchestrator
 from src.config import Settings
 from src.utils.llm_provider import create_chat_model, registered_providers
 
@@ -139,3 +140,29 @@ def test_a_failed_handoff_becomes_a_message_and_other_tool_errors_still_raise():
     assert message.status == "error" and "document-analyst failed" in message.content
     with pytest.raises(ValueError):
         asyncio.run(middleware.awrap_tool_call(request("execute_sql"), broken))
+
+
+@pytest.mark.parametrize("provider", registered_providers())
+def test_the_single_agent_has_every_data_tool_and_cannot_delegate(provider, monkeypatch):
+    def data_tool(name):
+        def run(query: str) -> str:
+            """Look something up."""
+            return query
+
+        return tool(name)(run)
+
+    tools = {"spending": [data_tool("execute_sql")], "rules": [data_tool("get_rule")],
+             "documents": [data_tool("search_documents")]}
+    model = create_chat_model(provider, "some-model", SETTINGS)
+    offered = []
+
+    def capture(self, tools, **kwargs):
+        offered.extend(tool_names(tools))
+        raise Captured
+
+    monkeypatch.setattr(type(model), "bind_tools", capture)
+    agent = SingleAgentOrchestrator(model, model, remember=False, tools=tools, use_skills=True)
+    with pytest.raises(Captured):
+        asyncio.run(agent.investigate("question", []))
+
+    assert set(offered) - {"InvestigationOutput"} == {"execute_sql", "get_rule", "search_documents", "read_file"}
