@@ -81,6 +81,15 @@ def test_an_unfinished_turn_fails_and_skips_the_rest(turn, case):
     assert [(r.name, r.passed) for r in results] == [("completed", False)]
 
 
+def test_a_phrase_matches_with_or_without_hyphens(turn, case):
+    finding = turn.verified[0].model_copy(update={"claim": "A climate-control\u2011system failure."})
+    turn = dataclasses.replace(turn, verified=[finding])
+    case = case.model_copy(update={"facts": [case.facts[0].model_copy(
+        update={"number": None, "any_of": ["climate control system"]})]})
+
+    assert by_name(run_code_checks(case, turn))["facts"].passed
+
+
 def test_numbers_skip_digits_inside_ids():
     assert numbers_in("Contract 36C24223C0053 got 3 offers; 10.5% of 239 had $1,234.50") == [3, 10.5, 239, 1234.5]
 

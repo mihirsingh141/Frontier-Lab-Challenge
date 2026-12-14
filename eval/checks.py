@@ -50,6 +50,11 @@ def check_decline(expected: bool, turn: TurnTrace) -> CheckResult:
     return CheckResult("answered", bool(turn.verified), shape)
 
 
+def _words(text: str) -> str:
+    # "climate-control" and "climate control" are the same fact: ignore case, hyphens and dashes
+    return re.sub(r"[\s\-\u2010-\u2015]+", " ", text.lower())
+
+
 def check_facts(case: Case, turn: TurnTrace) -> CheckResult:
     # Only verified findings count: a fact in a rejected claim or the reply was not shown as checked
     text = " ".join(finding.claim for finding in turn.verified)
@@ -59,7 +64,7 @@ def check_facts(case: Case, turn: TurnTrace) -> CheckResult:
         if fact.number is not None:
             found = any(abs(n - fact.number) <= fact.tolerance for n in numbers)
         else:
-            found = any(phrase.lower() in text.lower() for phrase in fact.any_of)
+            found = any(_words(phrase) in _words(text) for phrase in fact.any_of)
         if not found:
             missed.append(fact.name)
     found_count = len(case.facts) - len(missed)
