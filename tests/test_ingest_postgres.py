@@ -11,7 +11,7 @@ from src.ingest.awards.service import IngestService
 from src.ingest.awards.source import AwardSource
 from src.utils.http.json_client import ApiError
 from src.utils.repository import create_backend
-from src.utils.repository.postgres_repository import postgres_conninfo
+from src.utils.repository.postgres_database import postgres_conninfo
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("TEST_POSTGRES"), reason="set TEST_POSTGRES=1 with a database running"

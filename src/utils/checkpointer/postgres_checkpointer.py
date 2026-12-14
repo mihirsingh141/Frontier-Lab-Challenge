@@ -10,7 +10,7 @@ from src.models import AgentMode, ConversationSummary, ConversationTurn, ReviewR
 from src.utils.checkpointer.base import BaseCheckpointerProvider, ChatStorage, register_checkpointer
 from src.utils.checkpointer.conversation_store import ConversationStore, make_title
 from src.utils.checkpointer.serializer import build_serializer
-from src.utils.repository.postgres_repository import postgres_conninfo
+from src.utils.repository.postgres_database import postgres_conninfo
 
 # Its own schema: the read-only agent role is granted the `agent` schema only, so
 # execute_sql can never read people's conversations
