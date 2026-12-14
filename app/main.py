@@ -5,10 +5,13 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.model_choice import ReviewServices
 from app.routers import conversations, health, ingestion, models, reviews
+from app.turn_runner import TurnRunner
 from src.agents.mcp_tools import McpToolbox
 from src.config import load_app_config, settings
 from src.errors import ConfigError
+from src.review_service import build_review_service
 from src.utils.checkpointer import create_checkpointer_provider
 from src.utils.logging_setup import configure_logging
 from src.utils.tracing import create_tracer
@@ -28,6 +31,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.checkpointer = storage.checkpointer
         app.state.conversations = storage.conversations
         app.state.tools = toolbox.tools
+        # Created before any request arrives, so there is exactly one of each
+        app.state.turn_runner = TurnRunner()
+        # Each model's service is still built on first use, so a missing key doesn't stop
+        # the API starting
+        app.state.review_services = ReviewServices(
+            lambda choice, verification, agent_mode: build_review_service(
+                storage.checkpointer, toolbox.tools, storage.conversations, tracer, choice,
+                verification, agent_mode,
+            ),
+            config.models,
+            settings,
+        )
         yield
 
 

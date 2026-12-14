@@ -7,32 +7,17 @@ from app.turn_runner import TurnRunner
 from src.config import load_app_config, settings
 from src.ingest.awards.service import IngestService
 from src.ingest.awards.wiring import build_ingest_service
-from src.review_service import build_review_service
 from src.utils.checkpointer.conversation_store import ConversationStore
 
 
+# Both are created at startup (see main.py), so two first requests cannot each make their own
 def get_review_services(request: Request) -> ReviewServices:
-    # Each model's service is built on first use, so a missing key doesn't stop the API
-    # starting. The checkpointer was opened at startup and lives as long as the app.
-    state = request.app.state
-    if not hasattr(state, "review_services"):
-        state.review_services = ReviewServices(
-            lambda choice, verification, agent_mode: build_review_service(
-                state.checkpointer, state.tools, state.conversations, state.tracer, choice, verification,
-                agent_mode,
-            ),
-            load_app_config().models,
-            settings,
-        )
-    return state.review_services
+    return request.app.state.review_services
 
 
 def get_turn_runner(request: Request) -> TurnRunner:
     # One for the app: it knows which conversations have a turn running
-    state = request.app.state
-    if not hasattr(state, "turn_runner"):
-        state.turn_runner = TurnRunner()
-    return state.turn_runner
+    return request.app.state.turn_runner
 
 
 def get_conversation_store(request: Request) -> ConversationStore:

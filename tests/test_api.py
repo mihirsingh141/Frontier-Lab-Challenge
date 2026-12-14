@@ -5,9 +5,10 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app.dependencies import get_conversation_store, get_review_services
+from app.dependencies import get_conversation_store, get_review_services, get_turn_runner
 from app.main import app
 from app.model_choice import ReviewServices, UnknownModel
+from app.turn_runner import TurnRunner
 from src.agents.progress import ProgressStep
 from src.config import Settings, load_app_config
 from src.errors import ConfigError
@@ -47,6 +48,8 @@ def fake_service():
     app.dependency_overrides[get_review_services] = lambda: FakeServices(FakeService)
     store = MemoryConversationStore()  # submitting a message records the conversation's agent mode
     app.dependency_overrides[get_conversation_store] = lambda: store
+    runner = TurnRunner()  # the app creates its own at startup, which these tests skip
+    app.dependency_overrides[get_turn_runner] = lambda: runner
     yield
     app.dependency_overrides.clear()
 
@@ -107,6 +110,7 @@ def test_startup_opens_the_checkpointer(monkeypatch):
     # The with-block runs the app's startup and shutdown
     with TestClient(app):
         assert app.state.checkpointer is not None and app.state.conversations is not None
+        assert app.state.turn_runner is not None and app.state.review_services is not None
 
 
 # ---- conversation list
