@@ -74,6 +74,9 @@ join views, and here: `baseline_runs` has one row per dataset (one per industry 
 date and award count of the dataset your awards came from.
 
 ## Query rules
+- Use only the columns listed above. There is no `contract_number` (it is `piid`) and no `record_id` column: `record_id` comes back with each result.
+- `agent.transactions` has no `piid`: join to `agent.awards` for it. In a join, prefix every column with its table (`a.piid`, `g.award_id`), or it is ambiguous.
+- `baseline_runs.scope` is jsonb: select it as it is; `min` and `max` do not work on it.
 - Only SELECT works. Results are capped at 50 rows: use aggregates (count, avg, percentile_cont) rather than listing rows.
 - Every figure in a claim must appear in a result you cite. Compute percentages, ratios, ranks and counts in SQL; never in your head.
 - Cite the `record_id` each result returns.

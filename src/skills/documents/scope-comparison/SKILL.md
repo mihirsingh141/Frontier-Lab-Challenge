@@ -25,7 +25,7 @@ Keep it proportionate: read the pages that answer the question (usually a handfu
 ## Citing pages exactly
 - The `record_id` names the exact pages read: `doc:<solicitation>:<file>:p1-5`. Cite it **exactly as returned**. Do not shorten it to a narrower range (p3-4) or widen it: a range you did not read is rejected as never retrieved.
 - To cite a single page precisely, read just that page (`first_page` = `last_page`).
-- `cut_short: true` means the text was cut to fit: say you read only part, or read fewer pages.
+- `truncated: true` means the text was cut to fit: say you read only part, or read fewer pages.
 
 ## Amendments and order
 - A later amendment overrides earlier text. When the SOW and an amendment disagree, report both, newest last, and say which is later.
