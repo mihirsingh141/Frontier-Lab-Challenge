@@ -52,7 +52,7 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;min-width:0"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6b7a92"/></marker></defs></svg>
-<nav><div><a href="#problem">Problem</a><a href="#users">Users and impact</a><a href="#solution">Solution</a><a href="#demo">Demo</a><a href="#agents">Agentic design</a><a href="#system">System</a><a href="#llm">LLM and guardrails</a><a href="#features">Features</a><a href="#memory">Memory</a><a href="#scale">Scalability</a><a href="#evaluation">Evaluation</a><a href="#next">Limits and next</a></div></nav>
+<nav><div><a href="#problem">Problem</a><a href="#users">Users and impact</a><a href="#solution">Solution</a><a href="#demo">Demo</a><a href="#agents">Agentic design</a><a href="#system">System</a><a href="#llm">LLM</a><a href="#guardrails">Guardrails</a><a href="#features">Features</a><a href="#memory">Memory</a><a href="#scale">Scalability</a><a href="#evaluation">Evaluation</a><a href="#next">Limits and next</a></div></nav>
 <main>
 <header>
   <h1>VA Contract Review Assistant</h1>
@@ -157,7 +157,7 @@
 </section>
 
 <section id="llm">
-  <h2>How the LLM is used, and how it is kept honest</h2>
+  <h2>How the LLM is used</h2>
   <table>
     <tr><th>The model</th><th>Code and SQL</th></tr>
     <tr><td>Plans and delegates</td><td>Computes rankings, medians, percentages and counts</td></tr>
@@ -165,11 +165,23 @@
     <tr><td>Writes claims with citations</td><td>Records evidence; rejects citations to records never retrieved</td></tr>
     <tr><td>Deep mode: judges each claim against its records</td><td>Numbers and labels the sources</td></tr>
   </table>
-  <ul>
-    <li>Retrieved text is treated as data, never as instructions.</li>
-    <li>40 steps per agent run, request timeouts, retries with backoff, a token limit per answer.</li>
-  </ul>
-  <p class="note">Simple mode checks that sources exist, not that they support the claim; deep mode does. The reply text around the claims is not checked in either.</p>
+</section>
+
+<section id="guardrails">
+  <h2>Guardrails</h2>
+  <p class="text">Limits on data, cost and output are enforced in code. Rules about behaviour are prompt instructions: tested, but they can be broken.</p>
+  <table>
+    <tr><th>Risk</th><th>Guardrail</th><th>Enforced by</th></tr>
+    <tr><td><b>Made-up claims</b></td><td>Every claim cites a record a tool really returned; deep mode also checks the record supports it. Failed claims are not shown</td><td><b>Code</b> and a checking model</td></tr>
+    <tr><td><b>Data changed or exposed</b></td><td>Tools only read. SQL runs as a database role limited to reading one schema, with a 5 s timeout and a 50-row cap</td><td><b>Code</b> and the database</td></tr>
+    <tr><td><b>Bad input</b></td><td>Questions up to 1,000 characters; tool arguments are validated and refused with a short message; at most 5 document pages per read</td><td><b>Code</b></td></tr>
+    <tr><td><b>Runaway cost or loops</b></td><td>40 steps per agent run, 500,000 tokens per answer, 3 queued messages per conversation, request timeouts and limited retries</td><td><b>Code</b></td></tr>
+    <tr><td><b>Unsafe output on screen</b></td><td>Images and links are stripped from model text; source links go only to USAspending and eCFR; no raw HTML</td><td><b>Code</b></td></tr>
+    <tr><td><b>Prompt injection</b></td><td>Retrieved text is treated as data; read-only tools limit what an injected instruction could do</td><td>Prompt, limited by <b>code</b></td></tr>
+    <tr><td><b>Accusations</b></td><td>Never decides fraud, waste or a rule violation; describes the records and leaves judgment to the reviewer</td><td>Prompt</td></tr>
+    <tr><td><b>Off-topic use</b></td><td>Declines anything outside VA construction contracts and acquisition rules</td><td>Prompt</td></tr>
+  </table>
+  <p class="note">The reply line around the claims is not verified. There is no sign-in: the app listens only on the local machine.</p>
 </section>
 
 <section id="features">
