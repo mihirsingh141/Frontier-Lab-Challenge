@@ -191,17 +191,22 @@ uv run python -m eval.verifier_eval --model openai/gpt-6-luna
 | Deep, claude-sonnet-5-5 (two runs) | 27/28, 28/28 | 0/16 |
 | Deep, claude-haiku-5-5 | 28/28 | 3/16 |
 
-**All 26 cases** (2026-12-13, simple verification, judged by claude-sonnet-5-5):
+**Multi-agent against a single agent** (all 26 cases, gpt-6-luna, same code, simple verification,
+judged by claude-sonnet-5-5, 2026-12-13). Run either with `--agent multi` or `--agent single`; in the
+app a conversation picks one with its first message and keeps it.
 
-| Model running the agents | Answer passed | Process passed | Median time | Median tokens |
-|---|---|---|---|---|
-| gpt-6-luna | 21/26 | 19/26 | 12 s | 25,560 |
-| claude-haiku-5-5 | 9/26 | 12/26 | 14 s | 60,261 |
+| | Multi-agent | Single agent |
+|---|---|---|
+| Answers passed | 19/26 | 24/26 |
+| Multi-analyst answers passed | 1/4 | 3/4 |
+| Time, all cases | 428 s | 170 s |
+| Tokens, all cases | 841,830 | 699,246 |
 
-Multi-analyst cases are the weak spot (gpt-6-luna: 1 of 4 answers). One of its five answer failures
-is the check's fault (a hyphenated phrase). Most of Haiku's are claims that add detail its records do
-not hold. These are small samples, one run each, on cases we wrote ourselves; no canary leaked.
-Results are in `eval/results/`.
+For questions this size one agent is faster, cheaper and passed more. On the longest question (the
+review brief) multi-agent also reported the prescribing rule and the VA supplement, which the single
+agent left out in two runs, at about three times the time. One run per design, on cases we wrote
+ourselves, so the gap could shrink on a rerun. An earlier multi-agent run passed 21/26, and
+claude-haiku-5-5 passed 9/26. No canary leaked. Results are in `eval/results/`.
 
 ## Observability
 
@@ -234,7 +239,8 @@ Details and alternatives are in [DECISIONS.md](DECISIONS.md).
 
 ## What I would do next
 
-- Repeat the full evaluation to see the run-to-run spread, and compare with a single-agent baseline.
+- Repeat both designs to see the run-to-run spread, add harder multi-part cases, and route simple
+  questions to the single agent and only deep reviews to the multi-agent design.
 - Check the reply text, and retry a failed deep check before giving up.
 - Make second passes cheaper: an analyst sent back starts fresh and may re-read pages. Pass it a
   short note of what was already read and found. Carrying its whole history would cost more, since

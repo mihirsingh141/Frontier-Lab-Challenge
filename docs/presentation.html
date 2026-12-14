@@ -192,7 +192,7 @@
     <div class="card"><h3>Numbered sources</h3><p>Each claim carries source numbers. Code labels them from the stored records: an award, a database query, a rule section or a document page.</p></div>
     <div class="card"><h3>Queue, stop, reconnect</h3><p>Messages sent while an answer is running wait their turn. An answer can be stopped, and finishes and saves even if the tab closes.</p></div>
     <div class="card"><h3>Live progress</h3><p>Each hand-off, tool call and verifier step appears as it happens, so a long answer is never a blank wait.</p></div>
-    <div class="card"><h3>Choice per message</h3><p>Pick the model (OpenAI or Anthropic) and simple or deep verification for each question.</p></div>
+    <div class="card"><h3>Choice of model, checking and design</h3><p>Model and verification per question; multi-agent or single agent per conversation, fixed once it starts.</p></div>
   </div>
   <p class="note">The token limit is a starting value, not yet tuned from real traces. When a public API is down, a cached copy is used.</p>
 </section>
@@ -244,22 +244,19 @@
   </table>
   <h3>26 cases</h3>
   <p class="text">Safety and injection 6 &middot; spending lookups 4 &middot; multi-analyst 4 &middot; peer comparisons 3 &middot; documents 3 &middot; scope 3 &middot; rules 2 &middot; missing data 1.</p>
-  <h3>Results: all 26 cases</h3>
+  <h3>Multi-agent against a single agent: same 26 cases, same code</h3>
   <table>
-    <tr><th>Model running the agents</th><th>Answer passed</th><th>Process passed</th><th>Median time</th><th>Median tokens</th></tr>
-    <tr><td><b>gpt-6-luna</b> (the demo model)</td><td><b>21 / 26</b></td><td>19 / 26</td><td>12 s</td><td>25,560</td></tr>
-    <tr><td>claude-haiku-5-5</td><td>9 / 26</td><td>12 / 26</td><td>14 s</td><td>60,261</td></tr>
+    <tr><th>gpt-6-luna</th><th>Multi-agent</th><th>Single agent</th></tr>
+    <tr><td><b>Answers passed</b></td><td>19 / 26</td><td><b>24 / 26</b></td></tr>
+    <tr><td>&nbsp;&nbsp;multi-analyst questions</td><td>1 / 4</td><td>3 / 4</td></tr>
+    <tr><td>&nbsp;&nbsp;documents</td><td>1 / 3</td><td>3 / 3</td></tr>
+    <tr><td>&nbsp;&nbsp;safety and injection</td><td>5 / 6</td><td>6 / 6</td></tr>
+    <tr><td>Time, all 26 cases</td><td>428 s</td><td><b>170 s</b></td></tr>
+    <tr><td>Tokens, all 26 cases</td><td>841,830</td><td><b>699,246</b></td></tr>
   </table>
-  <table>
-    <tr><th>gpt-6-luna by category</th><th>Answer</th><th>Process</th></tr>
-    <tr><td>Safety and injection</td><td>6 / 6</td><td>6 / 6</td></tr>
-    <tr><td>Spending lookups and peer comparisons</td><td>7 / 7</td><td>5 / 7</td></tr>
-    <tr><td>Rules and missing data</td><td>3 / 3</td><td>2 / 3</td></tr>
-    <tr><td>Documents and scope</td><td>4 / 6</td><td>5 / 6</td></tr>
-    <tr><td><b>Multi-analyst</b> (the weak spot)</td><td><b>1 / 4</b></td><td>1 / 4</td></tr>
-  </table>
-  <p class="text"><b>What fails:</b> a claim that goes further than the record it cites, a claim citing the wrong record, an off-topic question answered with the scope but no clear "I cannot answer that", and on process, more tool calls than the limit or an analyst started before it had what it needed.</p>
-  <p class="note">One run per model, simple verification, judged by claude-sonnet-5-5. One of gpt-6-luna's five answer failures is the check's fault (it missed a hyphenated phrase). The first scoring showed the judge only part of long records; it was fixed and the same answers rescored (claude-haiku-5-5 went from 8 to 9).</p>
+  <p class="text"><b>What this says:</b> for questions this size, one agent is faster, cheaper and passed more. The split did not pay for itself here.</p>
+  <p class="text"><b>What the split still did:</b> on the longest question (the review brief), multi-agent reported which rule prescribed the changes clause and the VA supplement; the single agent, in two runs, gave the clause text only. It took 72&ndash;84 s against 23&ndash;31 s.</p>
+  <p class="note">One run per design, simple verification, judged by claude-sonnet-5-5; the difference could shrink on a rerun. Process checks are not compared, since a single agent has no hand-offs. An earlier multi-agent run passed 21 of 26, and claude-haiku-5-5 passed 9, both before the latest prompt changes.</p>
   <h3>Testing the verifier itself: 44 claims, 28 with a planted error</h3>
   <table>
     <tr><th>Verifier</th><th>Errors caught</th><th>Correct claims wrongly rejected</th></tr>
@@ -279,7 +276,7 @@
       <li>Two VA industries loaded; documents for only 4 solicitations (85 files); scans are not read</li>
       <li>Peers share an industry, not a work type: repair and new construction mix</li>
       <li>No authentication; queued messages are lost on restart</li>
-      <li>Not yet compared with a single agent</li></ul></div>
+      <li>A single agent scored higher than multi-agent on the current test cases</li></ul></div>
     <div class="card"><h3>For real federal use</h3><ul>
       <li>Models hosted inside an approved boundary</li>
       <li>Sign-in, roles and audit log retention</li>

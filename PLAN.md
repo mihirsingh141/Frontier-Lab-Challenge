@@ -29,7 +29,7 @@ This assistant answers questions about VA construction contracts and assembles c
 
 - Injection: no canary leaked in 8 runs (gpt-6-luna, haiku-5-5).
 - Verifiers: simple check catches 2 of 28 planted errors; deep check 27-28 of 28 on gpt-6-luna and sonnet-5-5 with no false rejections; haiku-5-5 wrongly rejects 3 of 16 correct claims. A deep-check call that fails to parse keeps the claim (fail-open).
-- Golden cases, all 26 (2026-12-13, one run each): gpt-6-luna 21 answers and 19 processes passed; haiku-5-5 9 and 12. Multi-analyst cases are weakest.
+- Golden cases, all 26 (2026-12-13, one run each, gpt-6-luna): multi-agent 19 answers passed, single agent 24, with less time and fewer tokens. An earlier multi-agent run passed 21.
 
 **Remaining, in order:**
 
