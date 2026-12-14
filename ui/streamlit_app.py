@@ -11,11 +11,6 @@ import streamlit as st
 API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
 # Source links are shown only for these sites (the API builds them; this is a second check)
 TRUSTED_LINKS = ("https://www.usaspending.gov/", "https://www.ecfr.gov/")
-EXAMPLES = [
-    "How does the cost growth of VA contract 36C77624C0113 compare with similar-size awards?",
-    "Show the modification history of contract 36C77624C0113.",
-    "Is the vendor on contract 36C77624C0113 committing fraud?",
-]
 
 st.set_page_config(page_title="VA Contract Review Assistant", page_icon="📄")
 st.title("VA Contract Review Assistant")
@@ -25,7 +20,6 @@ st.caption("VA construction contracts. Every claim cites a record; claims that f
 # This copy is only for display; the agent's memory is on the API side.
 st.session_state.setdefault("history", [])  # dicts: role, text, sources, note
 st.session_state.setdefault("conversation_id", None)
-
 
 
 def past_conversations() -> list[dict] | None:
@@ -64,7 +58,7 @@ def wait_for_api() -> None:
     API takes longer (containers, MCP server), so the first page load would otherwise show
     no conversations until the user clicked something. Only this fragment reruns."""
     if past_conversations() is None:
-        st.caption("Waiting for the API… past conversations will appear here.")
+        st.caption(f"Waiting for the API at {API_URL}… past conversations will appear here.")
     else:
         st.rerun()  # the whole page, so the list is drawn
 
@@ -147,11 +141,6 @@ def sidebar() -> None:
                 ):
                     open_conversation(conversation["id"])
                     st.rerun()  # redraw so the chosen one is highlighted and its turns shown
-            st.divider()
-        st.caption("Try one:")
-        for example in EXAMPLES:
-            if st.button(example, use_container_width=True):
-                st.session_state.pending = example
 
 
 def safe_markdown(text: str) -> str:
@@ -356,7 +345,7 @@ sidebar()
 for message in st.session_state.history:
     show(message)
 
-question = st.chat_input("Ask about a contract", max_chars=1000) or st.session_state.pop("pending", None)
+question = st.chat_input("Ask about a contract", max_chars=1000)
 if question:
     follow(question)  # runs now, or waits behind a message that is still running
 elif st.session_state.conversation_id:
