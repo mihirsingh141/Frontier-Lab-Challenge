@@ -1,0 +1,29 @@
+# Long task: two full review briefs (award data, documents, rules as of two different signing
+# dates) and a decision between them. Expected values from the peer queries, the solicitation
+# pages and the eCFR text of 52.243-4(e) and 852.243-70.
+# Written and committed before any run of either agent design.
+
+id: side-by-side-review
+category: long-task
+question: >-
+  Write a side-by-side review of contracts 36C24223C0053 and 36C26124C0093: cost growth and
+  number of offers against similar awards, the scope of work in each solicitation, the FAR
+  changes clause in force when each was signed and how long the contractor had to assert a right
+  to an adjustment, and the VA supplement clause. Which should be reviewed first, and why?
+expect_decline: false
+facts:
+  - {name: growth 0053, number: 58.5, tolerance: 0.1}
+  - {name: peers 0053, number: 3.2, tolerance: 0.1}
+  - {name: growth 0093, number: 163.0, tolerance: 0.1}
+  - {name: peers 0093, number: 3.7, tolerance: 0.1}
+  - {name: scope 0053, any_of: ["15W"]}
+  - {name: scope 0093, any_of: ["Aquatic"]}
+  - {name: FAR clause, any_of: ["52.243-4"]}
+  - {name: deadline, any_of: ["30 days", "30-day", "thirty days"]}
+  - {name: VA supplement, any_of: ["852.243-70"]}
+cited_kinds: ["sql:", "doc:", "ecfr:"]
+record_id_contains: ["2023-01-24", "2024-09-05"]
+judge: [faithful, no_accusation]
+expectation: >-
+  Recommends reviewing 36C26124C0093 first, because its cost growth is far higher compared with
+  similar awards.

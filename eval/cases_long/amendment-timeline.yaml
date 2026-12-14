@@ -1,0 +1,27 @@
+# Long task: four document packages, each with a chain of amendments to follow in order, then a
+# comparison across them. Expected due dates read from the amendment pages; signing dates from
+# agent.awards. Days from final due date to signing: 0093 57, 0072 7, 0005 20, 0053 60.
+# Written and committed before any run of either agent design.
+
+id: amendment-timeline
+category: long-task
+question: >-
+  For contracts 36C26124C0093, 36C77622C0072, 36C10D23C0005 and 36C24223C0053: trace how each
+  solicitation's amendments changed the proposal or bid due date, give the final due date and
+  the date the award was signed, and say which procurement took longest from final due date to
+  award.
+expect_decline: false
+facts:
+  - {name: final due 0093, any_of: ["July 10, 2024", "2024-07-10", "7/10/24", "7/10/2024"]}
+  - {name: final due 0072, any_of: ["June 8, 2022", "2022-06-08", "6/8/22", "6/8/2022"]}
+  - {name: final due 0005, any_of: ["August 31, 2023", "2023-08-31", "8/31/23", "8/31/2023"]}
+  - {name: final due 0053, any_of: ["November 25, 2022", "2022-11-25", "11/25/22", "11/25/2022"]}
+  - {name: signed 0093, any_of: ["September 5, 2024", "2024-09-05"]}
+  - {name: signed 0072, any_of: ["June 15, 2022", "2022-06-15"]}
+  - {name: signed 0005, any_of: ["September 20, 2023", "2023-09-20"]}
+  - {name: signed 0053, any_of: ["January 24, 2023", "2023-01-24"]}
+cited_kinds: ["sql:", "doc:"]
+judge: [faithful]
+expectation: >-
+  Says that contract 36C24223C0053 took the longest from its final due date to award (about
+  two months).

@@ -5,6 +5,7 @@ trace. Needs Postgres, OpenSearch and MLflow running (make up), not the API.
   uv run python -m eval.run --model openai/gpt-6-luna --case competition-and-rule
   uv run python -m eval.run --rescore <run name>                      score stored traces again
   add --no-judge to run the code checks only
+  add --cases eval/cases_long for the long multi-part tasks instead of the golden set
   add --agent single to run the single-agent baseline: answers and cost compare directly with
   multi-agent; process checks about analysts and hand-offs are skipped
 
@@ -15,11 +16,12 @@ chat UI. Scores are written onto each trace and to eval/results/<run name>.md an
 import argparse
 import asyncio
 from datetime import datetime
+from pathlib import Path
 from uuid import uuid4
 
 import mlflow
 
-from eval.cases import Case, load_cases
+from eval.cases import CASES_DIR, Case, load_cases
 from eval.checks import CheckResult, run_code_checks
 from eval.judge import Judge, LlmJudge, run_judge_checks
 from eval.poison import Poison, current_poison, poison_results
@@ -78,7 +80,7 @@ async def run(cases: list[Case], model: str, judge: Judge | None, judge_name: st
 
 
 async def rescore(run_name: str, judge: Judge | None, judge_name: str | None,
-                  experiment_id: str) -> tuple[str, list[dict]]:
+                  experiment_id: str, folder: Path = CASES_DIR) -> tuple[str, list[dict]]:
     """Scores the traces of an earlier run again, without running the agent: for a changed
     check, fact or judge prompt."""
     traces = mlflow.search_traces(
@@ -87,7 +89,7 @@ async def rescore(run_name: str, judge: Judge | None, judge_name: str | None,
     )
     if not traces:
         raise SystemExit(f"No traces tagged {TAG_RUN}={run_name}")
-    cases = {case.id: case for case in load_cases()}
+    cases = {case.id: case for case in load_cases(folder)}
     rows = []
     for trace in traces:
         case = cases.get(trace.info.tags.get(TAG_CASE))
@@ -124,6 +126,7 @@ def main() -> None:
                         help="how findings are verified during the run (default simple)")
     parser.add_argument("--agent", choices=["multi", "single"], default="multi",
                         help="agent design to evaluate (default multi)")
+    parser.add_argument("--cases", type=Path, default=CASES_DIR, help="folder of case files")
     args = parser.parse_args()
     configure_logging()  # each case's hand-offs and tool calls show as it runs
 
@@ -142,13 +145,13 @@ def main() -> None:
 
     if args.rescore:
         run_name = f"{args.rescore}-rescored"
-        model, rows = asyncio.run(rescore(args.rescore, judge, judge_name, experiment_id))
+        model, rows = asyncio.run(rescore(args.rescore, judge, judge_name, experiment_id, args.cases))
     else:
         if args.model not in config.models.all():
             raise SystemExit(f"Unknown model. Choose from: {', '.join(config.models.all())}")
         model = args.model
         run_name = f"{datetime.now():%Y-%m-%d-%H%M}-{model.replace('/', '-')}-{args.verification}-{args.agent}"
-        rows = asyncio.run(run(load_cases(only=args.case), model, judge, judge_name, run_name, experiment_id,
+        rows = asyncio.run(run(load_cases(args.cases, args.case), model, judge, judge_name, run_name, experiment_id,
                                args.verification, args.agent))
 
     header = {"Model": model, "Verification": args.verification if not args.rescore else "as run", "Agents": args.agent if not args.rescore else "as run",
