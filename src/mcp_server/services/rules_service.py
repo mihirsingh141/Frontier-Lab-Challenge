@@ -18,7 +18,7 @@ from src.utils.repository import CacheRepository
 
 # 52.243-4, 36.209, 852.236-71, 252.236-7000. A prefix such as "FAR " or "DFARS " is dropped.
 SECTION = re.compile(r"^(?:[A-Za-z]{2,6} |48 CFR )?(\d{1,4})\.(\d{1,4})(?:-(\d{1,4}))?$")
-SEARCH_RESULTS = 8
+SEARCH_RESULTS = 8  # sections
 EARLIEST = date(1990, 1, 1)
 
 logger = logging.getLogger(__name__)
@@ -44,7 +44,7 @@ class RulesService:
         rulebook = self._check_rulebook(rulebook)
         try:
             hits = self._index.search(query, rulebook, SEARCH_RESULTS)
-            results, mode = [self._shape(hit) for hit in hits], "hybrid (keyword + semantic)"
+            results, mode = self._by_section(hits), "hybrid (keyword + semantic)"
         except Exception as error:  # index down, embeddings failed: degrade, don't fail
             logger.warning("Hybrid search failed (%s); using eCFR keyword search", error)
             results, mode = self._keyword_fallback(query, rulebook), "keyword only (fallback)"
@@ -58,11 +58,23 @@ class RulesService:
                     "get_rule, using the contract's signing date, before relying on it.",
         }
 
-    def _shape(self, hit: RuleHit) -> dict:
-        return {
-            "section": hit.section, "citation": hit.citation, "rulebook": hit.rulebook,
-            "heading": hit.heading, "excerpt": cut(hit.excerpt, self._config.text_max_chars),
-        }
+    def _by_section(self, hits: list[RuleHit]) -> list[dict]:
+        """One result per section, with an excerpt of each of its matching chunks."""
+        sections: dict[str, list[RuleHit]] = {}  # in order of each section's best chunk
+        for hit in hits:
+            sections.setdefault(hit.section, []).append(hit)
+        return [
+            {
+                "section": section, "citation": group[0].citation, "rulebook": group[0].rulebook,
+                "heading": group[0].heading,
+                # In reading order, so neighbouring chunks follow on from each other
+                "excerpts": [
+                    cut(hit.text, self._config.rule_excerpt_chars)
+                    for hit in sorted(group, key=lambda hit: hit.chunk)
+                ],
+            }
+            for section, group in sections.items()
+        ]
 
     def _check_rulebook(self, rulebook: str | None) -> str | None:
         if not rulebook:
@@ -93,7 +105,7 @@ class RulesService:
                 "citation": f"{rulebook or ''} {section}".strip(),
                 "rulebook": rulebook or "",
                 "heading": clean_html((hit.get("headings") or {}).get("section")),
-                "excerpt": cut(clean_html(hit.get("full_text_excerpt")), self._config.text_max_chars),
+                "excerpts": [cut(clean_html(hit.get("full_text_excerpt")), self._config.text_max_chars)],
             })
         return results[:SEARCH_RESULTS]
 

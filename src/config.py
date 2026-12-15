@@ -100,6 +100,7 @@ class RulesSearchConfig(BaseModel):
 
     # Reciprocal rank fusion constant: larger values make the rank gap between 1st and 5th matter less
     rrf_k: PositiveInt = 60
+    chunks_per_section: PositiveInt = 3  # most excerpts a search returns of one section
     # eCFR takes seconds per request, so parts are fetched in parallel, but it answers
     # 429 (too many requests) when pushed: 8 workers at 4 requests/second was too much
     fetch_workers: PositiveInt = 4
@@ -144,6 +145,7 @@ class ToolsConfig(BaseModel):
     text_max_chars: PositiveInt = 300
     max_transactions: PositiveInt = 200
     rule_max_chars: PositiveInt = 8000  # one regulation section, longer is cut
+    rule_excerpt_chars: PositiveInt = 300  # of each search hit
     document_search_results: PositiveInt = 8
     document_excerpt_chars: PositiveInt = 500  # of each search hit
     document_max_pages: PositiveInt = 5  # read_document_pages returns at most this many pages

@@ -75,7 +75,10 @@ class FakeIndex(RuleIndex):
         if self.fail:
             raise RuntimeError("index down")
         self.queries.append((query, rulebook))
-        return [RuleHit("52.243-4", "FAR 52.243-4", "FAR", "Changes.", "x" * 1000, 1.0)]
+        def hit(section, chunk, text):
+            return RuleHit(section, f"FAR {section}", "FAR", "Changes.", text, 1.0, chunk)
+
+        return [hit("52.243-4", 2, "later part"), hit("43.201", 0, "general"), hit("52.243-4", 0, "x" * 1000)]
 
     def count(self):
         return len(self.stored)
@@ -193,10 +196,13 @@ def test_second_read_uses_the_cache():
 
 def test_hybrid_search_shapes_results_and_cannot_be_cited():
     index = FakeIndex()
-    result = service(index=index).search("changes clause", "far")
+    result = service(index=index, rule_excerpt_chars=300).search("changes clause", "far")
     assert "record_id" not in result and result["search_mode"].startswith("hybrid")
     assert index.queries == [("changes clause", "FAR")]  # rulebook matched case-insensitively
-    assert result["results"][0]["citation"] == "FAR 52.243-4" and len(result["results"][0]["excerpt"]) <= 301
+    first, second = result["results"]
+    assert (first["citation"], second["citation"]) == ("FAR 52.243-4", "FAR 43.201")  # best chunk's order
+    # both kept, in reading order, each cut to the limit
+    assert first["excerpts"][1] == "later part" and len(first["excerpts"][0]) == 301
 
 
 def test_search_input_is_validated():
@@ -211,7 +217,7 @@ def test_search_falls_back_to_ecfr_keyword_search_when_the_index_is_down():
     assert result["search_mode"].startswith("keyword only")
     assert result["results"] == [{
         "section": "52.243-4", "citation": "FAR 52.243-4", "rulebook": "FAR", "heading": "Changes.",
-        "excerpt": "insert the clause.",
+        "excerpts": ["insert the clause."],
     }]
 
 
@@ -286,16 +292,24 @@ def test_rrf_handles_empty_lists_and_single_lists():
     assert [h.id for h, _ in only] == ["a#0", "b#0"]  # equal raw scores: the list's own order decides
 
 
-def test_hybrid_index_filters_both_stores_and_returns_one_hit_per_section():
+def test_hybrid_index_filters_both_stores_and_keeps_several_chunks_of_a_section():
     lexical = FakeLexical([store_hit("52.1", 5.0, 0), store_hit("52.1", 4.0, 1), store_hit("52.2", 1.0)])
     vector = FakeVector([store_hit("52.2", 0.9)])
     index = HybridRuleIndex(lexical, vector, FakeEmbedder(), RulesSearchConfig())
     hits = index.search("notice", "FAR", 5)
-    assert [h.section for h in hits] == ["52.2", "52.1"]  # 52.1 appears once although it has two chunks
+    assert [(h.section, h.chunk) for h in hits] == [("52.2", 0), ("52.1", 0), ("52.1", 1)]
     assert lexical.calls[0][2] == {"rulebook": "FAR"} and vector.calls[0][2] == {"rulebook": "FAR"}
     assert vector.calls[0][0] == [1.0]  # the query was embedded
     assert index.search("notice", None, 5, mode="keyword") and len(vector.calls) == 1  # vector store not touched
+    assert [h.section for h in index.search("notice", "FAR", 1)] == ["52.2"]  # the limit counts sections
     assert index.rulebooks() == ["FAR"]
+
+
+def test_one_section_gets_at_most_three_chunks():
+    lexical = FakeLexical([store_hit("52.1", 5.0 - n, n) for n in range(5)] + [store_hit("52.2", 0.1)])
+    index = HybridRuleIndex(lexical, FakeVector([]), FakeEmbedder(), RulesSearchConfig())
+    hits = index.search("notice", None, 8, mode="keyword")
+    assert [(h.section, h.chunk) for h in hits] == [("52.1", 0), ("52.1", 1), ("52.1", 2), ("52.2", 0)]
 
 
 def test_hybrid_index_writes_the_same_chunks_to_both_stores():

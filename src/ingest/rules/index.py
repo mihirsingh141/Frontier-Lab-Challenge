@@ -5,6 +5,7 @@ lives in this file, so it is the same whichever backends are chosen.
 """
 
 from abc import ABC, abstractmethod
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from itertools import tee
@@ -16,7 +17,7 @@ from src.utils.store.fusion import reciprocal_rank_fusion
 from src.utils.store.models import Document, VectorDocument
 from src.utils.store.vector_store import BaseVectorStore
 
-# Fetch more chunks than needed: several can belong to one section, and we return sections
+# Each store returns more chunks than we keep, so one ranked moderately by both can still win
 OVERFETCH = 5
 
 
@@ -42,8 +43,9 @@ class RuleHit:
     citation: str
     rulebook: str
     heading: str
-    excerpt: str
+    text: str  # of the matching chunk
     score: float
+    chunk: int = 0  # position within the section
 
 
 class RuleIndex(ABC):
@@ -53,7 +55,8 @@ class RuleIndex(ABC):
 
     @abstractmethod
     def search(self, query: str, rulebook: str | None, limit: int, mode: str = "hybrid") -> list[RuleHit]:
-        """mode: 'hybrid' (default), 'keyword' or 'vector'. One hit per section."""
+        """The best chunks of the `limit` best sections, best first; a section can have several.
+        mode: 'hybrid' (default), 'keyword' or 'vector'."""
 
     @abstractmethod
     def count(self) -> int: ...
@@ -108,14 +111,18 @@ class HybridRuleIndex(RuleIndex):
             if mode in ("hybrid", "vector") else []
         )
         ranked = reciprocal_rank_fusion([keyword, vector], self._options.rrf_k)
-        hits, seen = [], set()
+        hits: list[RuleHit] = []
+        taken: Counter[str] = Counter()  # chunks kept per section
         for hit, score in ranked:
-            section = hit.metadata["section"]
-            if section in seen:
-                continue  # keep the best-scoring chunk of each section
-            seen.add(section)
+            section = str(hit.metadata["section"])
+            # Capped so one long section cannot crowd the others out of the results
+            full = taken[section] >= self._options.chunks_per_section
+            if full or (section not in taken and len(taken) >= limit):
+                continue
+            taken[section] += 1
             hits.append(RuleHit(
-                section=str(section), citation=str(hit.metadata["citation"]),
-                rulebook=str(hit.metadata["rulebook"]), heading=hit.title, excerpt=hit.text, score=score,
+                section=section, citation=str(hit.metadata["citation"]),
+                rulebook=str(hit.metadata["rulebook"]), heading=hit.title, text=hit.text,
+                score=score, chunk=int(hit.metadata["chunk"]),
             ))
-        return hits[:limit]
+        return hits

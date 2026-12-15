@@ -38,6 +38,7 @@ tools:
   text_max_chars: 300  # longer free text from records is cut
   max_transactions: 200
   rule_max_chars: 8000  # longest regulation text returned
+  rule_excerpt_chars: 300  # of each rule search excerpt; 1500 would be a whole chunk
   document_search_results: 8
   document_excerpt_chars: 500  # of each document search hit
   document_max_pages: 5  # most pages read_document_pages returns in one call
@@ -84,6 +85,7 @@ chunking:
 # How the two searches are combined (reciprocal rank fusion), and how the rules index is built
 rules_search:
   rrf_k: 60  # reciprocal rank fusion constant (60 is the usual default)
+  chunks_per_section: 3  # most excerpts a search returns of one section
   fetch_workers: 4  # parallel eCFR downloads when building the index
   fetch_requests_per_second: 2  # eCFR answers 429 above this
 

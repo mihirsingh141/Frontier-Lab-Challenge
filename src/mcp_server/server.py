@@ -69,8 +69,8 @@ def register_spending_tools(server: FastMCP, awards: AwardService, sql: SqlServi
 
     @server.tool(annotations=READ_ONLY)
     def execute_sql(query: str) -> dict:
-        """Run one read-only SELECT against the baseline database of VA construction contracts
-        (about 1,600 awards from USAspending, a snapshot: see agent.baseline_runs). The first
+        """Run one read-only SELECT against the baseline database of VA definitive contracts in
+        every industry (about 6,200 awards from USAspending, a snapshot: see agent.baseline_runs). The first
         place to look up, rank or compare awards; it is much faster than get_award.
         Views: agent.awards, agent.transactions, agent.award_growth, agent.baseline_runs.
         The award-database skill lists every column; if unsure, query information_schema.columns
@@ -86,10 +86,13 @@ def register_rules_tools(server: FastMCP, rules: RulesService) -> None:
         """Find sections of the federal acquisition regulations (Title 48) that match a question
         or keywords, using keyword and semantic search together. Describe what you are looking
         for in plain words, for example "contractor notice when site conditions differ".
-        rulebook narrows the search to one set of rules: FAR (government-wide), VAAR (Veterans
-        Affairs), DFARS (Defense), GSAR (General Services) and so on; omit it to search all.
-        Returns section numbers, headings and short excerpts, to find sections only. These
-        results cannot be cited: read the section with get_rule first."""
+        rulebook narrows the search to one set of rules: "FAR" (government-wide), "VAAR"
+        (Veterans Affairs), or another agency's: AGAR, AIDAR, CAR, DEAR, DFARS, DIAR, DOLAR,
+        DOSAR, DTAR, EDAR, EPAAR, FEHBAR, GSAR, HHSAR, HSAR, HUDAR, IAAR, JAR, LIFAR, NFS,
+        NRCAR, NSFAR, SSAR, TAR, or "OTHER" (sections with no such name). A supplement does not
+        repeat the FAR, so omit rulebook to search all unless you want only that set.
+        Returns section numbers, headings and up to three excerpts of each, to find
+        sections only. These results cannot be cited: read the section with get_rule first."""
         return guarded(lambda: rules.search(query, rulebook))
 
     @server.tool(annotations=READ_ONLY)
