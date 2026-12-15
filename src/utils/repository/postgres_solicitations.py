@@ -17,7 +17,9 @@ class PostgresSolicitationRepository(SolicitationRepository):
                        detail -> 'latest_transaction_contract_data' ->> 'solicitation_identifier' AS solicitation,
                        (detail ->> 'date_signed')::date AS awarded_on
                 FROM raw.awards
-                WHERE run_id = (SELECT max(run_id) FROM meta.ingest_runs WHERE status = 'succeeded')
+                -- The newest run of every dataset: the newest run alone would hide the others
+                WHERE run_id IN (SELECT max(run_id) FROM meta.ingest_runs
+                                 WHERE status = 'succeeded' GROUP BY dataset)
             ) a
             WHERE solicitation IS NOT NULL AND solicitation <> ''
               AND (%(only)s::text[] IS NULL OR solicitation = ANY(%(only)s))

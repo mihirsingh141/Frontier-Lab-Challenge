@@ -71,3 +71,44 @@ def test_status_table_failures_and_publish():
             for table in ("analytics.transactions", "analytics.awards", "raw.awards", "meta.ingest_awards"):
                 db.execute(f"DELETE FROM {table} WHERE run_id = %s", (run_id,))
             db.execute("DELETE FROM meta.ingest_runs WHERE run_id = %s", (run_id,))
+
+
+class OneAwardSource(AwardSource):
+    """One award, under the given solicitation."""
+
+    def __init__(self, solicitation: str):
+        self.solicitation = solicitation
+
+    def search(self, scope):
+        return [{"generated_internal_id": f"award-{self.solicitation}"}]
+
+    def resolve_piid(self, piid):
+        return [piid]
+
+    def detail(self, award_id):
+        return {"piid": award_id, "date_signed": "2024-01-01",
+                "latest_transaction_contract_data": {"solicitation_identifier": self.solicitation}}
+
+    def transactions(self, award_id):
+        return []
+
+
+def test_solicitations_come_from_the_latest_run_of_every_dataset():
+    config = load_app_config()
+    backend = create_backend(settings, config)
+    repository = backend.ingest()
+    tag = os.urandom(3).hex().upper()
+    numbers, runs = [f"ITEST{tag}A", f"ITEST{tag}B"], []
+    try:
+        for index, number in enumerate(numbers):
+            service = IngestService(OneAwardSource(number), repository, workers=1, sleep=lambda _: None)
+            runs.append(service.start(IngestScope(dataset=f"itest_{tag.lower()}_{index}")))
+            service.run(runs[-1])
+        found = backend.solicitations().solicitations(limit=10, only=numbers)
+        assert [s.solicitation_number for s in found] == numbers  # not only the newer dataset's
+    finally:
+        with psycopg.connect(postgres_conninfo(settings, config)) as db:
+            for run_id in runs:
+                for table in ("analytics.transactions", "analytics.awards", "raw.awards",
+                              "meta.ingest_awards", "meta.ingest_runs"):
+                    db.execute(f"DELETE FROM {table} WHERE run_id = %s", (run_id,))
