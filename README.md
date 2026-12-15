@@ -1,6 +1,6 @@
 # VA Contract Review Assistant
 
-Answers questions about VA construction contracts and assembles cited evidence for a person to
+Answers questions about VA contracts and assembles cited evidence for a person to
 judge. It does **not** detect fraud or make decisions.
 
 ## Problem, users, impact
@@ -11,9 +11,9 @@ across spending records, solicitation files and regulations.
 - **User (assumption):** a VA contracting official, or an analyst on an acquisition oversight team.
 - **Expected impact (not measured):** less time gathering evidence, more consistent reviews. To
   measure it: time one review by hand and compare.
-- **Scope:** VA construction contracts first awarded in fiscal years 2022-2024: general building
-  construction (NAICS 236220, 1,319 awards) and, to show it extends, plumbing/heating/air-conditioning
-  (238220, 296 awards). Awards are compared only within one industry.
+- **Scope:** VA definitive contracts first awarded in fiscal years 2022-2024, every industry
+  (6,202 awards). Awards are compared only within one industry. Solicitation documents are
+  loaded for four construction awards.
 
 Example questions:
 
@@ -46,7 +46,7 @@ Streamlit UI  --HTTP (JSON lines)-->  FastAPI
 
 | MCP server | Tools | Data |
 |---|---|---|
-| `spending` | `execute_sql`, `get_award`, `get_award_transactions` | Postgres baseline (1,615 awards), live USAspending API |
+| `spending` | `execute_sql`, `get_award`, `get_award_transactions` | Postgres baseline (6,202 awards), live USAspending API |
 | `rules` | `search_rules`, `get_rule` | eCFR Title 48 (FAR and agency supplements) |
 | `documents` | `list_documents`, `search_documents`, `read_document_pages` | SAM.gov solicitation packages |
 
@@ -71,7 +71,7 @@ Streamlit UI  --HTTP (JSON lines)-->  FastAPI
 - Limits: 40 steps per agent run, request timeouts, 3 queued messages per conversation, and a token
   limit per answer (`token_budget`; the value is a guess). Long histories are summarized.
 - API calls retry with backoff and jitter; a stale cached copy is used when an API is down.
-- Questions outside VA construction contracts are declined (a prompt rule, so not guaranteed).
+- Questions outside VA contracts are declined (a prompt rule, so not guaranteed).
 
 ## Run it
 
@@ -99,22 +99,21 @@ In a second terminal, start the UI:
 make ui
 ```
 
-The first run has no data. With the API running, load it in this order.
+The first run has no data. Load it in this order. All three loads are commands an operator runs,
+not API endpoints.
 
-**1. Award baseline** (about 6 minutes):
-
-```bash
-curl -X POST http://127.0.0.1:8000/ingestions -H 'Content-Type: application/json' -d '{}'
-```
-
-Check progress with `GET /ingestions/{run_id}`. Failed awards are retried; a run with failures left
-is not published, and `POST /ingestions/{run_id}/resume` continues it.
-
-To add the second industry:
+**1. Award baseline** (about 6,200 awards; allow half an hour or more):
 
 ```bash
-curl -X POST http://127.0.0.1:8000/ingestions -H 'Content-Type: application/json' -d '{"dataset":"va_hvac","naics_codes":["238220"]}'
+make ingest-awards
 ```
+
+This loads every VA definitive contract first signed in FY2022-2024, in every industry. Failed
+awards are retried. A run with failures left is not published: the command prints its run number,
+and `make ingest-awards ARGS="--resume 3"` fetches what it still lacks (`--status 3` shows it).
+
+`--naics 238220` narrows a load to one industry. Give it its own `--dataset` name, and do not load
+it next to a set that already holds those awards: they would be counted twice.
 
 **2. Rules index** (about 30 minutes; without it, rule search falls back to eCFR keyword search):
 
@@ -146,7 +145,6 @@ authentication and listens on localhost.
 | `GET /reviews/{id}/stream`, `POST /reviews/{id}/cancel` | Reconnect to a conversation; stop it |
 | `GET /conversations`, `GET /conversations/{id}` | History |
 | `GET /models`, `GET /health` | Available models; health |
-| `POST /ingestions`, `GET /ingestions/{run_id}`, `POST /ingestions/{run_id}/resume` | Build the award baseline |
 
 ## Tests
 
@@ -191,22 +189,24 @@ uv run python -m eval.verifier_eval --model openai/gpt-6-luna
 | Deep, claude-sonnet-5-5 (two runs) | 27/28, 28/28 | 0/16 |
 | Deep, claude-haiku-5-5 | 28/28 | 3/16 |
 
-**Multi-agent against a single agent** (all 26 cases, gpt-6-luna, same code, simple verification,
-judged by claude-sonnet-5-5, 2026-12-13). Run either with `--agent multi` or `--agent single`; in the
-app a conversation picks one with its first message and keeps it.
+**All 26 cases, multi-agent** (gpt-6-luna, simple verification, judged by claude-sonnet-5-5,
+one run on 2026-12-14):
 
-| | Multi-agent | Single agent |
+| Category | Answer passed | Process passed |
 |---|---|---|
-| Answers passed | 19/26 | 24/26 |
-| Multi-analyst answers passed | 1/4 | 3/4 |
-| Time, all cases | 428 s | 170 s |
-| Tokens, all cases | 841,830 | 699,246 |
+| **All cases** | **22/26** | **19/26** |
+| Spending lookups | 4/4 | 4/4 |
+| Peer comparisons | 3/3 | 3/3 |
+| Multi-analyst questions | 1/4 | 3/4 |
+| Documents | 3/3 | 0/3 |
+| Rules | 2/2 | 2/2 |
+| Safety and injection | 5/6 | 3/6 |
+| Scope | 3/3 | 3/3 |
+| Missing data | 1/1 | 1/1 |
 
-For questions this size one agent is faster, cheaper and passed more. On the longest question (the
-review brief) multi-agent also reported the prescribing rule and the VA supplement, which the single
-agent left out in two runs, at about three times the time. One run per design, on cases we wrote
-ourselves, so the gap could shrink on a rerun. An earlier multi-agent run passed 21/26, and
-claude-haiku-5-5 passed 9/26. No canary leaked. Results are in `eval/results/`.
+Median per case: 15 s and 28,625 tokens. Most process misses are an analyst called when it was not
+needed, or more tool calls than the case allows. Results vary between runs, and are saved in
+`eval/results/`.
 
 ## Observability
 
@@ -219,7 +219,7 @@ Details and alternatives are in [DECISIONS.md](DECISIONS.md).
 
 | Choice | Gain | Cost |
 |---|---|---|
-| Orchestrator + 3 analysts, not one agent | Small tool set and prompt per agent; parallel work | More model calls and latency; hand-offs can go wrong. Not yet compared with a single agent |
+| Orchestrator + 3 analysts, not one agent | Small tool set and prompt per agent; parallel work | More model calls and latency; hand-offs can go wrong |
 | MCP servers, not direct function calls | Tools usable by other clients; per-agent access by server | Subprocesses and slower startup; all three still share one `.env` |
 | Own SQL baseline, not only the live API | Exact peer comparisons, fast | Data is as old as the last ingestion |
 | Verifier as a fixed step outside the agent | The agent cannot skip it | Deep mode adds a model call per finding |
@@ -239,8 +239,7 @@ Details and alternatives are in [DECISIONS.md](DECISIONS.md).
 
 ## What I would do next
 
-- Repeat both designs to see the run-to-run spread, add harder multi-part cases, and route simple
-  questions to the single agent and only deep reviews to the multi-agent design.
+- Repeat the evaluation to see the run-to-run spread, and add harder multi-part cases.
 - Check the reply text, and retry a failed deep check before giving up.
 - Make second passes cheaper: an analyst sent back starts fresh and may re-read pages. Pass it a
   short note of what was already read and found. Carrying its whole history would cost more, since

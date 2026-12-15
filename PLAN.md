@@ -6,11 +6,11 @@
 
 Contract reviewers can't examine every award closely. The evidence for one review is spread across spending records, solicitation files and regulations.
 
-This assistant answers questions about VA construction contracts and assembles cited evidence for a person to judge. It does **not** detect fraud or make decisions.
+This assistant answers questions about VA contracts and assembles cited evidence for a person to judge. It does **not** detect fraud or make decisions.
 
 - **User (assumption):** a VA contracting official or an analyst on an acquisition oversight team.
 - **Expected impact:** less time gathering evidence, more consistent reviews. To measure: time one review by hand and compare.
-- **Scope:** VA construction contracts (NAICS 236220, plus 238220 added 2026-12-12; peers only within one industry). Later, if time permits: other VA contract types, then grants and loans.
+- **Scope:** VA definitive contracts first awarded FY2022–FY2024, every industry (widened from construction on 2026-12-14); peers only within one industry. Later, if time permits: other contract types, then grants and loans.
 
 ## Where things stand (2026-12-12)
 
@@ -128,7 +128,6 @@ Safety of `execute_sql` rests on the database role, not on checking the query te
 | `POST /reviews/{id}/cancel` | Stop the running answer and clear the queue; the agent is told next turn |
 | `GET /conversations`, `GET /conversations/{id}` | Conversation list and saved turns |
 | `GET /models` | Models a message can use, grouped by provider (only providers with a key) |
-| `POST /ingestions` | Rebuild the award baseline |
 
 ## Repository layout
 
@@ -160,7 +159,7 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 
 | Source | Use | Status |
 |---|---|---|
-| USAspending API (no key) | Awards, transactions | Built: baseline of 1,319 VA building construction awards and 296 HVAC awards (signed FY2022–FY2024) and live lookup |
+| USAspending API (no key) | Awards, transactions | Built: baseline of 6,202 VA definitive contracts in every industry (signed FY2022–FY2024) and live lookup |
 | SAM.gov (key) | Solicitation documents | Built: 4 bid packages downloaded with approval (85 files; 5 Palo Alto files skipped) |
 | eCFR Title 48 (no key) | FAR and agency supplements | Built: indexed for search; live lookup for exact text, cached 24h |
 | SAM.gov Exclusions / Entity | Barred vendors, vendor registration | Idea only; would be tools for the spending analyst |
@@ -169,7 +168,7 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 
 | Store | Holds | Created by | Updated by |
 |---|---|---|---|
-| Peer baseline (Postgres `agent` views) | Awards (with description, solicitation number, period dates) and transactions | `POST /ingestions`; published only if complete | New run; the derived columns can be rebuilt from stored raw responses |
+| Peer baseline (Postgres `agent` views) | Awards (with description, solicitation number, period dates) and transactions | `make ingest-awards`; published only if complete | New run; the derived columns can be rebuilt from stored raw responses |
 | Response cache (Postgres) | Single-award API responses and `get_rule` text | First lookup | Replaced after 24h |
 | Rules index (OpenSearch `rules-lexical`, `rules-vector`) | All of Title 48, 17,941 chunks | `make index-rules` (about 30 min) | Rerun; the old index serves until the new one is complete |
 | Document index (OpenSearch `documents-lexical`, `documents-vector`) | 4 packages, 85 files, 7,461 chunks; 11 files have no extractable text (scans, images) | `make index-documents` | Rerun; unchanged files skipped |

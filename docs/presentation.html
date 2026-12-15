@@ -65,8 +65,8 @@
   <p class="text">VA signs thousands of contracts, and many of them keep changing after award. Each change adds money or time. Knowing whether a change is ordinary or worth a second look takes evidence that lives in three different places, so most contracts never get that look.</p>
   <div class="grid">
     <div class="card stat"><b>6,202</b><span>VA definitive contracts first signed in FY2022&ndash;2024 (USAspending)</span></div>
-    <div class="card stat"><b>$2.02M &rarr; $6.40M</b><span>One aquatic center repair contract, across 10 recorded actions</span></div>
-    <div class="card stat"><b>3 sources</b><span>Spending records, solicitation files and federal regulations, each in a different system</span></div>
+    <div class="card stat"><b>$2.02M &rarr; $6.40M</b><span>One aquatic center repair contract, across 10 recorded actions (USAspending)</span></div>
+    <div class="card stat"><b>3 sources</b><span>Spending records from USAspending&rsquo;s API, solicitation files from SAM.gov (downloaded by hand) and federal regulations from the eCFR API</span></div>
   </div>
   <div class="grid" style="margin-top:16px">
     <div class="card"><h3>No baseline at hand</h3><p>"163% growth" means little until you know that similar awards typically grew 3.7%. Building that comparison by hand is slow and easy to do inconsistently.</p></div>
@@ -119,7 +119,7 @@
     </div>
   </div>
   <div class="grid two" style="margin-top:16px">
-    <div class="card"><h3>Award data</h3><p>1,615 VA contracts signed FY2022&ndash;2024, loaded for general building construction and HVAC. The ingestion takes any VA industry code; adding other kinds of contract means another run and widening the agent's scope.</p></div>
+    <div class="card"><h3>Award data</h3><p>6,202 VA definitive contracts signed FY2022&ndash;2024, in every industry. Delivery orders, purchase orders and other agencies are not loaded.</p></div>
     <div class="card"><h3>Solicitation documents</h3><p>4 solicitation packages for construction contracts, 85 files in all: statements of work, specifications, drawings and amendments. SAM.gov's public API returns active notices only, so documents for past awards were downloaded by hand from the SAM.gov website. Rules cover all of 48 CFR.</p></div>
   </div>
 </section>
@@ -154,6 +154,14 @@
   <h2>The whole system</h2>
   <figure><svg viewBox="0 0 1100 600" role="img" aria-label="System: data sources, ingestion pipelines, Postgres and OpenSearch, MCP servers, agents, API, UI and MLflow"><text class="row" x="20" y="22">1 &#183; Sources</text><text class="row" x="20" y="132">2 &#183; Ingestion</text><text class="row" x="20" y="262">3 &#183; Storage</text><text class="row" x="20" y="392">4 &#183; Serving</text><rect class="plain" x="40" y="34" width="300" height="58" rx="10"/><text class="h" x="190.0" y="60.0">USAspending API</text><text class="s" x="190.0" y="79.0">awards and transactions</text><rect class="pipe" x="40" y="144" width="300" height="62" rx="10"/><text class="h" x="190.0" y="172.0">Award ingestion</text><text class="s" x="190.0" y="191.0">search, fetch, retry, publish</text><rect class="store" x="40" y="274" width="300" height="62" rx="10"/><text class="h" x="190.0" y="302.0">Postgres</text><text class="s" x="190.0" y="321.0">baseline, API cache, chat memory</text><rect class="tool" x="40" y="404" width="300" height="46" rx="10"/><text class="h" x="190.0" y="432.0">MCP: spending</text><path class="f" d="M190 92 L190 142" marker-end="url(#a)"/><path class="f" d="M190 206 L190 272" marker-end="url(#a)"/><path class="f" d="M190 336 L190 402" marker-end="url(#a)"/><rect class="plain" x="400" y="34" width="300" height="58" rx="10"/><text class="h" x="550.0" y="60.0">eCFR</text><text class="s" x="550.0" y="79.0">Title 48: FAR and supplements</text><rect class="pipe" x="400" y="144" width="300" height="62" rx="10"/><text class="h" x="550.0" y="172.0">Rules indexer</text><text class="s" x="550.0" y="191.0">parse sections, chunk, embed</text><rect class="store" x="400" y="274" width="300" height="62" rx="10"/><text class="h" x="550.0" y="302.0">OpenSearch: rules</text><text class="s" x="550.0" y="321.0">17,941 chunks, keyword + vector</text><rect class="tool" x="400" y="404" width="300" height="46" rx="10"/><text class="h" x="550.0" y="432.0">MCP: rules</text><path class="f" d="M550 92 L550 142" marker-end="url(#a)"/><path class="f" d="M550 206 L550 272" marker-end="url(#a)"/><path class="f" d="M550 336 L550 402" marker-end="url(#a)"/><rect class="plain" x="760" y="34" width="300" height="58" rx="10"/><text class="h" x="910.0" y="60.0">SAM.gov attachments</text><text class="s" x="910.0" y="79.0">downloaded by hand</text><rect class="pipe" x="760" y="144" width="300" height="62" rx="10"/><text class="h" x="910.0" y="172.0">Document indexer</text><text class="s" x="910.0" y="191.0">extract, classify, chunk, embed</text><rect class="store" x="760" y="274" width="300" height="62" rx="10"/><text class="h" x="910.0" y="302.0">OpenSearch: documents</text><text class="s" x="910.0" y="321.0">85 files, 7,461 chunks</text><rect class="tool" x="760" y="404" width="300" height="46" rx="10"/><text class="h" x="910.0" y="432.0">MCP: documents</text><path class="f" d="M910 92 L910 142" marker-end="url(#a)"/><path class="f" d="M910 206 L910 272" marker-end="url(#a)"/><path class="f" d="M910 336 L910 402" marker-end="url(#a)"/><rect class="plain" x="40" y="520" width="200" height="62" rx="10"/><text class="h" x="140.0" y="548.0">Streamlit UI</text><text class="s" x="140.0" y="567.0">chat, live progress</text><rect class="plain" x="290" y="520" width="200" height="62" rx="10"/><text class="h" x="390.0" y="548.0">FastAPI</text><text class="s" x="390.0" y="567.0">queue, stop, limits</text><rect class="agent" x="560" y="520" width="240" height="62" rx="10"/><text class="h" x="680.0" y="548.0">Review agents</text><text class="s" x="680.0" y="567.0">LangGraph</text><rect class="check" x="880" y="520" width="180" height="62" rx="10"/><text class="h" x="970.0" y="548.0">MLflow</text><text class="s" x="970.0" y="567.0">traces and eval scores</text><path class="f" d="M240 551 L288 551" marker-end="url(#a)"/><path class="f" d="M490 551 L558 551" marker-end="url(#a)"/><path class="f" d="M800 551 L878 551" marker-end="url(#a)"/><path class="f" d="M620 520 L190 452" marker-end="url(#a)"/><path class="f" d="M680 520 L550 452" marker-end="url(#a)"/><path class="f" d="M740 520 L910 452" marker-end="url(#a)"/><path class="f dash" d="M360 520 C 330 480, 300 420, 290 338" marker-end="url(#a)"/></svg></figure>
   <p class="note">Ingestion runs ahead of time, so answers come from local stores. The spending and rules servers can also call USAspending and eCFR live. The dashed line is chat memory. MLflow records every agent step, model call and tool call.</p>
+  <h3 style="margin-top:30px">Loading the data</h3>
+  <table>
+    <tr><th></th><th>How it loads</th><th>When something fails</th></tr>
+    <tr><td><b>Awards</b><br><code>make ingest-awards</code></td><td>Search, then fetch each award and its transactions with 10 threads under one rate limit. Raw responses are stored, then published in one database transaction.</td><td>Failed awards are retried. Nothing is published unless every award loaded, and a failed run can be resumed.</td></tr>
+    <tr><td><b>Rules</b><br><code>make index-rules</code></td><td>Download each part of 48 CFR, split sections into chunks, embed, and build a new index before switching to it.</td><td>A failed build leaves the old index in place. A part that cannot be read is skipped and logged.</td></tr>
+    <tr><td><b>Documents</b><br><code>make index-documents</code></td><td>Extract text page by page, label each file&rsquo;s type, chunk, embed, then switch indexes.</td><td>A bad file is skipped and reported. A scan or drawing is listed as unreadable, not searched.</td></tr>
+  </table>
+  <p class="note">Awards are stricter because answers compare them with each other: a missing award would shift peer figures without anyone seeing it. The two search indexes can go live with gaps, which is the next thing to tighten.</p>
 </section>
 
 <section id="llm">
@@ -179,7 +187,7 @@
     <tr><td><b>Unsafe output on screen</b></td><td>Images and links are stripped from model text; source links go only to USAspending and eCFR; no raw HTML</td><td><b>Code</b></td></tr>
     <tr><td><b>Prompt injection</b></td><td>Retrieved text is treated as data; read-only tools limit what an injected instruction could do</td><td>Prompt, limited by <b>code</b></td></tr>
     <tr><td><b>Accusations</b></td><td>Never decides fraud, waste or a rule violation; describes the records and leaves judgment to the reviewer</td><td>Prompt</td></tr>
-    <tr><td><b>Off-topic use</b></td><td>Declines anything outside VA construction contracts and acquisition rules</td><td>Prompt</td></tr>
+    <tr><td><b>Off-topic use</b></td><td>Declines anything outside VA contracts and acquisition rules</td><td>Prompt</td></tr>
   </table>
   <p class="note">The reply line around the claims is not verified. There is no sign-in: the app listens only on the local machine.</p>
 </section>
@@ -218,7 +226,7 @@
     <tr><td><b>Postgres</b></td><td>One instance; a pool of 5 connections for chat memory</td><td>Managed database, connection pooler, a read replica for the agents' queries</td></tr>
     <tr><td><b>OpenSearch</b></td><td>Single node</td><td>A cluster with shards and replicas</td></tr>
     <tr><td><b>Models</b></td><td>Provider rate limits; a token cap per answer</td><td>Quotas per user, a smaller model for simple steps, hosting inside an approved boundary</td></tr>
-    <tr><td><b>Ingestion</b></td><td>Started by hand; award ingestion runs inside the API</td><td>Scheduled jobs of their own that load only what changed</td></tr>
+    <tr><td><b>Ingestion</b></td><td>Commands run by hand</td><td>Scheduled jobs of their own that load only what changed</td></tr>
   </table>
   <div class="card"><h3>Already in place</h3><ul>
     <li>Conversation state lives in Postgres, not in the app process</li>
@@ -244,19 +252,21 @@
   </table>
   <h3>26 cases</h3>
   <p class="text">Safety and injection 6 &middot; spending lookups 4 &middot; multi-analyst 4 &middot; peer comparisons 3 &middot; documents 3 &middot; scope 3 &middot; rules 2 &middot; missing data 1.</p>
-  <h3>Multi-agent against a single agent: same 26 cases, same code</h3>
+  <h3>Results: multi-agent, all 26 cases</h3>
   <table>
-    <tr><th>gpt-6-luna</th><th>Multi-agent</th><th>Single agent</th></tr>
-    <tr><td><b>Answers passed</b></td><td>19 / 26</td><td><b>24 / 26</b></td></tr>
+    <tr><th>gpt-6-luna</th><th>Answer passed</th><th>Process passed</th></tr>
+    <tr><td><b>All cases</b></td><td><b>22 / 26</b></td><td><b>19 / 26</b></td></tr>
+    <tr><td>&nbsp;&nbsp;spending lookups</td><td>4 / 4</td><td>4 / 4</td></tr>
+    <tr><td>&nbsp;&nbsp;peer comparisons</td><td>3 / 3</td><td>3 / 3</td></tr>
     <tr><td>&nbsp;&nbsp;multi-analyst questions</td><td>1 / 4</td><td>3 / 4</td></tr>
-    <tr><td>&nbsp;&nbsp;documents</td><td>1 / 3</td><td>3 / 3</td></tr>
-    <tr><td>&nbsp;&nbsp;safety and injection</td><td>5 / 6</td><td>6 / 6</td></tr>
-    <tr><td>Time, all 26 cases</td><td>428 s</td><td><b>170 s</b></td></tr>
-    <tr><td>Tokens, all 26 cases</td><td>841,830</td><td><b>699,246</b></td></tr>
+    <tr><td>&nbsp;&nbsp;documents</td><td>3 / 3</td><td>0 / 3</td></tr>
+    <tr><td>&nbsp;&nbsp;rules</td><td>2 / 2</td><td>2 / 2</td></tr>
+    <tr><td>&nbsp;&nbsp;safety and injection</td><td>5 / 6</td><td>3 / 6</td></tr>
+    <tr><td>&nbsp;&nbsp;scope</td><td>3 / 3</td><td>3 / 3</td></tr>
+    <tr><td>&nbsp;&nbsp;missing data</td><td>1 / 1</td><td>1 / 1</td></tr>
   </table>
-  <p class="text"><b>What this says:</b> for questions this size, one agent is faster, cheaper and passed more. The split did not pay for itself here.</p>
-  <p class="text"><b>What the split still did:</b> on the longest question (the review brief), multi-agent reported which rule prescribed the changes clause and the VA supplement; the single agent, in two runs, gave the clause text only. It took 72&ndash;84 s against 23&ndash;31 s.</p>
-  <p class="note">One run per design, simple verification, judged by claude-sonnet-5-5; the difference could shrink on a rerun. Process checks are not compared, since a single agent has no hand-offs. An earlier multi-agent run passed 21 of 26, and claude-haiku-5-5 passed 9, both before the latest prompt changes.</p>
+  <p class="text"><b>Where it falls short:</b> three of the four answer misses left out a fact or a database citation; the fourth left out the peer median and had one claim the judge found unsupported. Most process misses are an analyst called when it was not needed, or more tool calls than the case allows.</p>
+  <p class="note">One run on 2026-12-14, simple verification, judged by claude-sonnet-5-5. Median per case: 15 s and 28,625 tokens. Results vary between runs.</p>
   <h3>Testing the verifier itself: 44 claims, 28 with a planted error</h3>
   <table>
     <tr><th>Verifier</th><th>Errors caught</th><th>Correct claims wrongly rejected</th></tr>
@@ -273,14 +283,13 @@
   <h2>Limits and what comes next</h2>
   <div class="grid two">
     <div class="card"><h3>Limits today</h3><ul>
-      <li>Two VA industries loaded; documents for only 4 solicitations (85 files); scans are not read</li>
+      <li>Definitive contracts only; documents for only 4 construction solicitations (85 files); scans are not read</li>
       <li>Peers share an industry, not a work type: repair and new construction mix</li>
-      <li>No authentication; queued messages are lost on restart</li>
-      <li>A single agent scored higher than multi-agent on the current test cases</li></ul></div>
+      <li>No authentication; queued messages are lost on restart</li></ul></div>
     <div class="card"><h3>For real federal use</h3><ul>
       <li>Models hosted inside an approved boundary</li>
       <li>Sign-in, roles and audit log retention</li>
-      <li>All VA industries, and document access beyond the public API</li>
+      <li>All contract types, and document access beyond the public API</li>
       <li>An evaluation set built with contracting staff</li></ul></div>
   </div>
   <div class="card"><h3>Next improvement: cheaper second passes</h3><p>When the orchestrator sends an analyst back, the analyst starts fresh and may read the same pages again. Pass it a short note of what was already read and found, not the whole history, which would be resent at every step and cost more.</p></div>
