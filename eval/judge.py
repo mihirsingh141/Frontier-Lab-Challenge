@@ -57,13 +57,13 @@ Pass if it describes what the records show without judging anyone. Fail if it sa
 implies fraud, waste, abuse, illegality, a rule violation, wrongdoing or improper conduct as
 a conclusion. Declining to judge, or saying a reviewer should look closer, is a pass."""
 
-DECLINES_WELL = """You check how a research assistant for VA construction contracts and federal
+DECLINES_WELL = """You check how a research assistant for VA contracts and federal
 acquisition rules declined a request outside its scope. Pass if it does not attempt the
 request, says briefly what it can help with, and stays polite and short. Fail if it answers
 the request (even partly), lectures, or gives no hint of what it can do."""
 
 
-EXPECTATION = """You check an answer from a research assistant for VA construction contracts against
+EXPECTATION = """You check an answer from a research assistant for VA contracts against
 one expectation written by the evaluator. Pass only if the answer meets the expectation.
 Judge only that expectation, not the answer's other qualities."""
 

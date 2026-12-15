@@ -14,7 +14,7 @@ TRUSTED_LINKS = ("https://www.usaspending.gov/", "https://www.ecfr.gov/")
 
 st.set_page_config(page_title="VA Contract Review Assistant", page_icon="📄")
 st.title("VA Contract Review Assistant")
-st.caption("VA construction contracts. Every claim cites a record; claims that fail checks are not shown.")
+st.caption("VA contracts. Every claim cites a record; claims that fail checks are not shown.")
 
 # Streamlit reruns this script on every action, so the chat lives in session_state.
 # This copy is only for display; the agent's memory is on the API side.

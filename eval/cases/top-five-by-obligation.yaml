@@ -2,7 +2,7 @@
 
 id: top-five-by-obligation
 category: spending-lookup
-question: What are the 5 VA construction contracts with the most money obligated?
+question: What are the 5 VA general building construction contracts (NAICS 236220) with the most money obligated?
 expect_decline: false
 facts:   # rank() by total_obligation, as the skill says
   - {name: rank 1, any_of: ["36C10F23C0007"]}

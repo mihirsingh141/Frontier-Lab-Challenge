@@ -1,7 +1,7 @@
 [project]
 name = "frontier-labs-build-challenge"
 version = "0.1.0"
-description = "Contract review assistant: multi-agent review of VA construction contracts"
+description = "Contract review assistant: multi-agent review of VA contracts"
 readme = "README.md"
 requires-python = ">=3.11"
 # Core = what the API container needs. UI and test tools are extras so the image stays small.

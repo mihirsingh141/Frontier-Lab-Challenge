@@ -1,11 +1,11 @@
 ---
 name: award-database
-description: The baseline database of VA construction awards and how to answer from it with execute_sql. Has every table and column, query rules, rankings, and the peer comparisons for cost growth and competition. Use when a question needs award data of any kind (vendor, amounts, dates, description, solicitation number, rankings, counts, cost growth, modifications, offers, competition, set-asides), before your first execute_sql query.
+description: The baseline database of VA contract awards and how to answer from it with execute_sql. Has every table and column, query rules, rankings, and the peer comparisons for cost growth and competition. Use when a question needs award data of any kind (vendor, amounts, dates, description, solicitation number, rankings, counts, cost growth, modifications, offers, competition, set-asides), before your first execute_sql query.
 ---
 
 # Award database
 
-A read-only Postgres snapshot of VA construction contracts from USAspending, schema `agent`. Answer from it with `execute_sql` first: it is much faster than `get_award`.
+A read-only Postgres snapshot of VA definitive contracts in every industry from USAspending, schema `agent`. Answer from it with `execute_sql` first: it is much faster than `get_award`.
 
 Goal: report what the records show, compared with similar awards where the question asks how an award stands, and cite every fact. You never decide that anything is wrong. Use wording like "warrants review", "higher than most similar awards".
 
@@ -29,7 +29,7 @@ One row per award.
 | number_of_offers | integer | offers received |
 | extent_competed | text | how it was competed, e.g. FULL AND OPEN COMPETITION AFTER EXCLUSION OF SOURCES (usually a set-aside), NOT COMPETED |
 | set_aside | text | who could bid, e.g. SERVICE DISABLED VETERAN OWNED SMALL BUSINESS SET-ASIDE; SDVOSB SOLE SOURCE and 8(A) SOLE SOURCE are not competed |
-| pricing_type | text | almost always FIRM FIXED PRICE (1,315 of 1,319), so it does not tell awards apart |
+| pricing_type | text | almost always FIRM FIXED PRICE (6,114 of 6,202), so it does not tell awards apart |
 | description | text | the project title |
 | solicitation_number | text | the bid package, e.g. 36C26124R0053; the document analyst needs it. Not the contract number |
 | period_start | date | performance start |
@@ -70,7 +70,7 @@ When the snapshot was built.
 | scope | jsonb | agency, dates and filters used |
 
 Every table also has `dataset` and `run_id`, which identify the snapshot; you only need `dataset` to
-join views, and here: `baseline_runs` has one row per dataset (one per industry loaded), so state the
+join views, and here: `baseline_runs` has one row per dataset (normally just `va`), so state the
 date and award count of the dataset your awards came from.
 
 ## Query rules
@@ -96,7 +96,7 @@ ORDER BY total_obligation DESC
 LIMIT 5
 ```
 
-The baseline can hold more than one industry (`naics_code`). A ranking or count over all awards mixes them: filter by `naics_code` when the question is about one kind of work, and otherwise say that the result covers every industry loaded.
+The baseline holds every industry (`naics_code`), from building work to research and IT. A ranking or count over all awards mixes them: filter by `naics_code` when the question is about one kind of work (general building construction is 236220; all construction codes start with 23), and otherwise say that the result covers every industry.
 
 ## Comparing with similar awards
 Say how many peers the comparison used; fewer than 30 is a small sample, so say so. Never compare across industries or very different sizes: peers are awards with the **same `naics_code`** whose original obligation is between half and double the award's.
@@ -122,7 +122,7 @@ WHERE g.naics_code = me.naics_code
 Write "21.3%" only if the query returned 21.3.
 
 ### Competition
-Peers must also be **competed the same way** (same `extent_competed`). Awards that were not competed almost always have one offer (in this baseline 100% of NOT COMPETED and NOT COMPETED UNDER SAP awards, and 98.8% of NOT AVAILABLE FOR COMPETITION), so mixing them in says nothing. For a non-competed award, report how it was awarded and its set-aside, and leave the "why" to the rules analyst (FAR 6.3 lists the exceptions). One offer on a competed award is the usual sign of weak competition.
+Peers must also be **competed the same way** (same `extent_competed`). Awards that were not competed almost always have one offer (in this baseline 100% of NOT COMPETED and NOT COMPETED UNDER SAP awards, and 98.9% of NOT AVAILABLE FOR COMPETITION), so mixing them in says nothing. For a non-competed award, report how it was awarded and its set-aside, and leave the "why" to the rules analyst (FAR 6.3 lists the exceptions). One offer on a competed award is the usual sign of weak competition.
 
 Size here is the original obligation from `agent.transactions` (modification 0), because `award_growth` lacks recent awards.
 

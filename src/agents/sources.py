@@ -60,7 +60,7 @@ def describe(number: int, record_id: str, evidence_text: str) -> Source:
 
 def _query_label(record: dict) -> str:
     """Name the contracts a query returned, so the source says what it covers."""
-    label = "Query on the VA construction award baseline"
+    label = "Query on the VA award baseline"
     rows = [r for r in record.get("rows", []) if isinstance(r, dict)]
     contracts = list(dict.fromkeys(str(r["piid"]) for r in rows if r.get("piid")))
     if contracts:

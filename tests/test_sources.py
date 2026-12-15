@@ -29,7 +29,7 @@ def test_modification_history_reads_the_contract_number_from_the_id():
 def test_query_rule_and_document_records():
     query = describe(1, "sql:ab12", json.dumps({"query": "SELECT avg(growth) FROM agent.award_growth"}))
     assert (query.kind, query.detail) == ("query", "SELECT avg(growth) FROM agent.award_growth")
-    assert query.label == "Query on the VA construction award baseline"
+    assert query.label == "Query on the VA award baseline"
     rule = describe(2, "ecfr:52.243-4:2024-07-18", json.dumps({
         "citation": "FAR 52.243-4", "heading": "Changes.", "as_of": "2024-07-18",
         "source_url": "https://www.ecfr.gov/on/2024-07-18/title-48/section-52.243-4"}))
@@ -56,7 +56,7 @@ def test_sources_are_numbered_once_in_order_of_first_citation():
 def test_query_label_names_the_contracts_it_returned():
     rows = [{"piid": f"36C0000000{i}", "total": i} for i in range(7)]
     label = describe(1, "sql:x", json.dumps({"query": "SELECT ...", "rows": rows})).label
-    assert label == ("Query on the VA construction award baseline: 36C00000000, 36C00000001, "
+    assert label == ("Query on the VA award baseline: 36C00000000, 36C00000001, "
                      "36C00000002, 36C00000003, 36C00000004 and 2 more")
     counted = describe(1, "sql:y", json.dumps({"rows": [{"n": 1319}]})).label
-    assert counted == "Query on the VA construction award baseline (1 row)"
+    assert counted == "Query on the VA award baseline (1 row)"
