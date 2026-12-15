@@ -20,16 +20,23 @@ class IngestScope(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # Name of the comparison set; a newer successful run of the same name replaces it
-    dataset: str = Field(default="va_construction", pattern=r"^[a-z][a-z0-9_]{2,40}$")
+    dataset: str = Field(default="va", pattern=r"^[a-z][a-z0-9_]{1,40}$")
     agency: str = Field(default="Department of Veterans Affairs", min_length=3, max_length=100)
-    naics_codes: list[NaicsCode] = Field(default=["236220"], min_length=1, max_length=10)
+    # Industry codes to narrow to; None means every industry
+    naics_codes: list[NaicsCode] | None = Field(default=None, min_length=1, max_length=10)
     # Contract types only: A BPA call, B purchase order, C delivery order, D definitive
     award_type_codes: list[Literal["A", "B", "C", "D"]] = Field(default=["D"], min_length=1)
     # Awards first signed in this range
     start_date: date = date(2021, 10, 1)
     end_date: date = date(2024, 9, 30)
-    # Safety cap. A bigger result is refused, not cut off, to avoid a biased sample.
-    max_awards: int = Field(default=2000, ge=1, le=10_000)
+
+    @model_validator(mode="before")
+    @classmethod
+    def drop_removed_fields(cls, data: object) -> object:
+        # Runs stored before the cap was removed still carry it, and must stay readable
+        if isinstance(data, dict):
+            return {key: value for key, value in data.items() if key != "max_awards"}
+        return data
 
     @model_validator(mode="after")
     def check_dates(self) -> "IngestScope":

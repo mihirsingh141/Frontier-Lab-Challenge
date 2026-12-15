@@ -8,10 +8,6 @@ from src.utils.http.json_client import JsonApiClient
 PAGE_SIZE = 100  # the API rejects anything larger
 
 
-class ScopeTooLarge(Exception):
-    pass
-
-
 class AwardSource(ABC):
     @abstractmethod
     def search(self, scope: IngestScope) -> list[dict]:
@@ -33,17 +29,19 @@ class USAspendingSource(AwardSource):
         self._api = api
 
     def search(self, scope: IngestScope) -> list[dict]:
+        filters = {
+            "award_type_codes": scope.award_type_codes,
+            "agencies": [{"type": "awarding", "tier": "toptier", "name": scope.agency}],
+            "time_period": [{
+                "start_date": scope.start_date.isoformat(),
+                "end_date": scope.end_date.isoformat(),
+                "date_type": "new_awards_only",
+            }],
+        }
+        if scope.naics_codes:
+            filters["naics_codes"] = scope.naics_codes
         body = {
-            "filters": {
-                "award_type_codes": scope.award_type_codes,
-                "agencies": [{"type": "awarding", "tier": "toptier", "name": scope.agency}],
-                "naics_codes": scope.naics_codes,
-                "time_period": [{
-                    "start_date": scope.start_date.isoformat(),
-                    "end_date": scope.end_date.isoformat(),
-                    "date_type": "new_awards_only",
-                }],
-            },
+            "filters": filters,
             "fields": ["Award ID", "Recipient Name", "Award Amount"],
             # A stable sort field keeps the cursor from skipping or repeating rows
             "sort": "Award ID",
@@ -59,10 +57,6 @@ class USAspendingSource(AwardSource):
             )
             for award in result["results"]:
                 awards[award["generated_internal_id"]] = award
-            if len(awards) > scope.max_awards:
-                raise ScopeTooLarge(
-                    f"More than max_awards={scope.max_awards} match. Narrow the scope or raise it."
-                )
             meta = result["page_metadata"]
             if not meta["hasNext"]:
                 return list(awards.values())

@@ -2,14 +2,12 @@
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
-from app.dependencies import get_ingest_service
-from app.main import app
+from src.ingest.awards.build_baseline import main
 from src.ingest.awards.models import IngestRun, IngestScope
 from src.utils.repository import IngestRepository, RunInProgress
 from src.ingest.awards.service import IngestService
-from src.ingest.awards.source import AwardSource, ScopeTooLarge, USAspendingSource
+from src.ingest.awards.source import AwardSource, USAspendingSource
 from src.utils.http.json_client import ApiError, JsonApiClient
 from src.utils.http.rate_limiter import RateLimiter
 
@@ -83,17 +81,25 @@ def test_search_follows_the_cursor():
     assert bodies[2]["last_record_unique_id"] == 2
 
 
-def test_oversized_scope_is_refused_not_truncated():
-    source = USAspendingSource(api_client(search_handler([])))
-    with pytest.raises(ScopeTooLarge):
-        source.search(IngestScope(max_awards=2))
+def test_industry_filter_is_sent_only_when_codes_are_given():
+    bodies = []
+    source = USAspendingSource(api_client(search_handler(bodies)))
+    source.search(IngestScope())
+    assert "naics_codes" not in bodies[0]["filters"]  # every industry
+    bodies.clear()
+    source.search(IngestScope(naics_codes=["238220"]))
+    assert bodies[0]["filters"]["naics_codes"] == ["238220"]
+
+
+def test_runs_stored_with_the_old_cap_can_still_be_read():
+    assert IngestScope(**{"dataset": "va_hvac", "max_awards": 2000}).dataset == "va_hvac"
+
 
 
 @pytest.mark.parametrize("bad", [
     {"naics_codes": ["23; drop"]},
     {"dataset": "Bad Name"},
     {"start_date": "2024-01-01", "end_date": "2023-01-01"},
-    {"max_awards": 1_000_000},
     {"unknown": 1},
 ])
 def test_scope_validation(bad):
@@ -166,7 +172,7 @@ class FakeRepository(IngestRepository):
         self.errors[result.award_id] = (result.stage, result.error)
 
     def publish(self, run_id):
-        self.published = True
+        self.published, self.run_status = True, "succeeded"
 
     def fail(self, run_id, error):
         self.failure = error
@@ -239,16 +245,38 @@ def test_stops_early_when_the_api_looks_down():
     assert "stopped early" in repository.failure and pauses == []  # no retry rounds
 
 
-def test_endpoint_accepts_then_refuses_a_second_run():
+def test_command_loads_and_publishes():
     repository = FakeRepository()
     service, _ = make_service(FakeSource(), repository)
-    app.dependency_overrides[get_ingest_service] = lambda: service
-    try:
-        client = TestClient(app)
-        first = client.post("/ingestions", json={})
-        assert first.status_code == 202 and first.json()["status_url"] == "/ingestions/1"
-        assert repository.published  # the background task ran
-        assert client.post("/ingestions", json={}).status_code == 409
-        assert client.post("/ingestions", json={"max_awards": 0}).status_code == 422
-    finally:
-        app.dependency_overrides.clear()
+    assert main(["--dataset", "va_hvac", "--naics", "238220"], service) == 0
+    assert repository.published
+
+
+def test_command_refuses_a_second_run_and_a_bad_scope():
+    repository = FakeRepository()
+    repository.running = True
+    service, _ = make_service(FakeSource(), repository)
+    assert main([], service) == 1
+    assert main(["--naics", "not-a-code"], service) == 2
+    assert not repository.published
+
+
+def test_command_reports_a_failed_run_and_resumes_it():
+    source, repository = FakeSource(broken={"a2": None}), FakeRepository()
+    service, _ = make_service(source, repository, rounds=0)
+    assert main([], service) == 1
+
+    source.broken = {}
+    assert main(["--resume", "1"], service) == 0 and repository.published
+
+
+def test_interrupting_a_run_marks_it_failed_so_it_can_be_resumed():
+    class Interrupted(FakeSource):
+        def search(self, scope):
+            raise KeyboardInterrupt
+
+    repository = FakeRepository()
+    service, _ = make_service(Interrupted(), repository)
+    with pytest.raises(KeyboardInterrupt):
+        service.run(1)
+    assert repository.failure == "interrupted"

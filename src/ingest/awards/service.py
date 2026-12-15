@@ -55,6 +55,7 @@ class IngestService:
             awards = self._source.search(scope)
             if not awards:
                 raise ValueError("No awards match this scope.")
+            logger.info("Found %s awards", len(awards))
             # Every found award gets a row now, so failures can be listed later
             self._repository.register_awards(run_id, [a["generated_internal_id"] for a in awards])
 
@@ -79,6 +80,10 @@ class IngestService:
                 self._repository.fail(run_id, message)
                 return
             self._repository.publish(run_id)
+        except KeyboardInterrupt:
+            # Otherwise the run looks alive and blocks the next one until it is judged stale
+            self._repository.fail(run_id, "interrupted")
+            raise
         except Exception as error:
             logger.exception("Ingestion %s failed", run_id)
             self._repository.fail(run_id, f"{type(error).__name__}: {error}")
@@ -111,8 +116,10 @@ class IngestService:
         pool = ThreadPoolExecutor(max_workers=self._workers, thread_name_prefix="ingest")
         try:
             futures = [pool.submit(self._fetch, award_id) for award_id in award_ids]
-            for future in as_completed(futures):
+            for done, future in enumerate(as_completed(futures), 1):
                 result = future.result()
+                if done % 100 == 0:
+                    logger.info("Fetched %s of %s", done, len(award_ids))
                 if result.ok:
                     self._repository.save_award(run_id, result)
                     continue

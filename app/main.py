@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.model_choice import ReviewServices
-from app.routers import conversations, health, ingestion, models, reviews
+from app.routers import conversations, health, models, reviews
 from app.turn_runner import TurnRunner
 from src.agents.mcp_tools import McpToolbox
 from src.config import load_app_config, settings
@@ -51,7 +51,6 @@ app.include_router(health.router)
 app.include_router(reviews.router)
 app.include_router(conversations.router)
 app.include_router(models.router)
-app.include_router(ingestion.router)
 
 
 @app.exception_handler(ConfigError)

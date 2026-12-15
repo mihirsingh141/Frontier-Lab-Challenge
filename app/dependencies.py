@@ -1,12 +1,7 @@
-from functools import lru_cache
-
 from fastapi import Request
 
 from app.model_choice import ReviewServices
 from app.turn_runner import TurnRunner
-from src.config import load_app_config, settings
-from src.ingest.awards.service import IngestService
-from src.ingest.awards.wiring import build_ingest_service
 from src.utils.checkpointer.conversation_store import ConversationStore
 
 
@@ -23,8 +18,3 @@ def get_turn_runner(request: Request) -> TurnRunner:
 def get_conversation_store(request: Request) -> ConversationStore:
     # Opened at startup with the checkpointer, from the same backend
     return request.app.state.conversations
-
-
-@lru_cache  # one HTTP client and rate limiter for the whole process
-def get_ingest_service() -> IngestService:
-    return build_ingest_service(settings, load_app_config())
