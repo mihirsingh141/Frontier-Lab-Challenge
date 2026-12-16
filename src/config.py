@@ -1,7 +1,9 @@
+from datetime import date
 from pathlib import Path
+from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, PositiveFloat, PositiveInt, SecretStr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "config.yaml"
@@ -44,6 +46,14 @@ class IngestionConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     base_url: str = "https://api.usaspending.gov/api/v2"
+    # What to load. dataset names the comparison set; a newer successful run of it replaces it
+    dataset: str = Field(default="va", pattern=r"^[a-z][a-z0-9_]{1,40}$")
+    agency: str = "Department of Veterans Affairs"
+    # Contract types: A BPA call, B purchase order, C delivery order, D definitive
+    award_type_codes: list[Literal["A", "B", "C", "D"]] = Field(default=["D"], min_length=1)
+    # Awards first signed in this range
+    start_date: date = date(2021, 10, 1)
+    end_date: date = date(2024, 9, 30)
     workers: PositiveInt = 10
     # Self-imposed: the API publishes no limit that we found
     requests_per_second: PositiveFloat = 8
@@ -51,6 +61,14 @@ class IngestionConfig(BaseModel):
     # After the first pass, how many more times to go over awards that still failed
     award_retry_rounds: int = 3
     timeout_seconds: PositiveFloat = 30
+
+    @model_validator(mode="after")
+    def check_dates(self) -> "IngestionConfig":
+        if self.start_date < date(2007, 10, 1):
+            raise ValueError("USAspending search starts at 2007-10-01")
+        if self.end_date < self.start_date:
+            raise ValueError("end_date is before start_date")
+        return self
 
 
 class EmbeddingsConfig(BaseModel):

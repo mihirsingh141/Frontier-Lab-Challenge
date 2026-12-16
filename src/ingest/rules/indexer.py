@@ -4,6 +4,7 @@ import logging
 from array import array
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 
 from src.config import RulesSearchConfig
 from src.ingest.rules.index import RuleChunk, RuleIndex
@@ -15,19 +16,27 @@ from src.utils.embeddings import BaseEmbedder
 logger = logging.getLogger(__name__)
 
 
+@dataclass
+class RuleReport:
+    chunks: int = 0
+    parts_skipped: list[str] = field(default_factory=list)
+
+
 class RuleIndexer:
     def __init__(
         self, source: RuleSource, chunker: BaseChunker, embedder: BaseEmbedder, index: RuleIndex, options: RulesSearchConfig
     ) -> None:
         self._source, self._chunker, self._embedder, self._index, self._options = source, chunker, embedder, index, options
 
-    def run(self) -> int:
-        """Rebuild the index from the newest rules. Returns how many chunks were indexed."""
+    def run(self) -> RuleReport:
+        """Rebuild the index from the newest rules. A part that fails is skipped and listed."""
         as_of = self._source.latest_date()
         parts = self._source.parts(as_of)
         logger.info("Indexing %d parts as of %s", len(parts), as_of)
-        self._index.replace_all(self._chunks(parts, as_of))
-        return self._index.count()
+        report = RuleReport()
+        self._index.replace_all(self._chunks(parts, as_of, report))
+        report.chunks = self._index.count()
+        return report
 
     def _fetch(self, part: str, as_of: str) -> tuple[str, str | Exception]:
         try:
@@ -35,21 +44,23 @@ class RuleIndexer:
         except Exception as error:  # reported by the caller; one bad part must not lose the run
             return part, error
 
-    def _chunks(self, parts: list[str], as_of: str) -> Iterator[RuleChunk]:
+    def _chunks(self, parts: list[str], as_of: str, report: RuleReport) -> Iterator[RuleChunk]:
         # Downloads are slow (seconds each) but independent, so they run in parallel.
         # map() hands results back in order; embedding and indexing stay in this thread.
         with ThreadPoolExecutor(self._options.fetch_workers, thread_name_prefix="rules") as pool:
             fetched = pool.map(lambda part: self._fetch(part, as_of), parts)
             for number, (part, xml) in enumerate(fetched, 1):
-                if isinstance(xml, Exception):
-                    logger.warning("Skipping part %s: %s", part, xml)
-                    continue
                 try:
-                    sections = sections_in_part(xml)
+                    if isinstance(xml, Exception):
+                        raise xml
+                    # The whole part is built before any of it is passed on, so a failure
+                    # (unreadable XML, embedding) leaves no half-indexed part
+                    chunks = list(self._embed(part, sections_in_part(xml), number, len(parts)))
                 except Exception as error:
-                    logger.warning("Skipping part %s: unreadable XML (%s)", part, error)
+                    logger.warning("Skipping part %s: %s", part, error)
+                    report.parts_skipped.append(part)
                     continue
-                yield from self._embed(part, sections, number, len(parts))
+                yield from chunks
 
     def _embed(self, part: str, sections: list, number: int, total: int) -> Iterator[RuleChunk]:
         pieces = [

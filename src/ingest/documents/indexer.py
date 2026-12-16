@@ -21,9 +21,10 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass
-class IndexReport:
+class DocumentReport:
     awards_read: int = 0
     solicitations_without_files: list[str] = field(default_factory=list)
+    solicitations_failed: list[str] = field(default_factory=list)
     files_indexed: int = 0
     files_without_text: list[str] = field(default_factory=list)  # kept as placeholders
     files_failed: list[str] = field(default_factory=list)
@@ -44,17 +45,22 @@ class DocumentIndexer:
         self._awards, self._source, self._classifier, self._chunker = awards, source, classifier, chunker
         self._embedder, self._index, self._options = embedder, index, options
 
-    def run(self) -> IndexReport:
-        report = IndexReport()
+    def run(self) -> DocumentReport:
+        report = DocumentReport()
         awards = self._awards.solicitations(self._options.max_awards, self._options.solicitations or None)
         report.awards_read = len(awards)
         self._index.replace_all(self._chunks(awards, report))
         report.chunks = self._index.count()
         return report
 
-    def _chunks(self, awards: list[AwardSolicitation], report: IndexReport) -> Iterator[DocumentChunk]:
+    def _chunks(self, awards: list[AwardSolicitation], report: DocumentReport) -> Iterator[DocumentChunk]:
         for award in awards:
-            files = self._source.files(award.solicitation_number, award.awarded_on)
+            try:
+                files = self._source.files(award.solicitation_number, award.awarded_on)
+            except Exception as error:
+                logger.warning("Skipping %s: its files could not be listed: %s", award.solicitation_number, error)
+                report.solicitations_failed.append(award.solicitation_number)
+                continue
             if not files:
                 logger.info("%s: no files found", award.solicitation_number)
                 report.solicitations_without_files.append(award.solicitation_number)
@@ -68,7 +74,7 @@ class DocumentIndexer:
                     logger.warning("Skipping %s: %s", label, error)
                     report.files_failed.append(label)
 
-    def _file_chunks(self, file: SourceFile, report: IndexReport) -> Iterator[DocumentChunk]:
+    def _file_chunks(self, file: SourceFile, report: DocumentReport) -> Iterator[DocumentChunk]:
         fetched = self._source.fetch(file)
         label = f"{file.solicitation_number}/{fetched.name}"
         pages = self._read_pages(fetched.name, fetched.data)

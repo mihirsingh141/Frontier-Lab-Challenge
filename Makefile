@@ -14,18 +14,21 @@ ui:
 api-ui:
 	$(MAKE) -j2 api ui
 
-# Load the award baseline from USAspending (several minutes).
-# Other scopes and resume: make ingest-awards ARGS="--dataset va_hvac --naics 238220"
+# The three ingestion commands behave alike: ARGS passes flags (ARGS="--help" lists them),
+# progress is logged, a summary is printed, and a failure gives a non-zero exit code.
+
+# Load the award baseline from USAspending (about 30 minutes).
+# What it loads is set under `ingestion` in config/config.yaml
 ingest-awards:
 	docker compose up -d --wait postgres
-	uv run python -m src.ingest.awards.build_baseline $(ARGS)
+	uv run python -m src.ingest.awards.build_awards $(ARGS)
 
-# Rebuild the rules search index from eCFR (several minutes, uses OpenAI embeddings)
+# Rebuild the rules search index from eCFR (about 30 minutes, uses OpenAI embeddings)
 index-rules:
 	docker compose up -d --wait opensearch
-	uv run python -m src.ingest.rules.build_index
+	uv run python -m src.ingest.rules.build_rules $(ARGS)
 
-# Build the document index for the first few awards (documents.max_awards in config).
+# Rebuild the document index for the first few awards (documents.max_awards in config).
 # Reads files already in data/documents/<solicitation number>/ unless documents.source is sam_api.
 # One-off overrides: make index-documents ARGS="--max-awards 3 --source sam_api"
 index-documents:

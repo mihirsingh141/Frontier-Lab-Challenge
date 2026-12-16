@@ -3,10 +3,11 @@
 import httpx
 import pytest
 
-from src.ingest.awards.build_baseline import main
-from src.ingest.awards.models import IngestRun, IngestScope
+from src.ingest.awards.build_awards import main
+from src.config import IngestionConfig
+from src.ingest.awards.models import AwardsReport
 from src.utils.repository import IngestRepository, RunInProgress
-from src.ingest.awards.service import IngestService
+from src.ingest.awards.indexer import AwardsIndexer
 from src.ingest.awards.source import AwardSource, USAspendingSource
 from src.utils.http.json_client import ApiError, JsonApiClient
 from src.utils.http.rate_limiter import RateLimiter
@@ -75,36 +76,29 @@ def search_handler(bodies):
 
 def test_search_follows_the_cursor():
     bodies = []
-    awards = USAspendingSource(api_client(search_handler(bodies))).search(IngestScope())
+    awards = USAspendingSource(api_client(search_handler(bodies))).search(IngestionConfig())
     assert [a["generated_internal_id"] for a in awards] == ["award-1", "award-2", "award-3"]
     assert "last_record_unique_id" not in bodies[0]
     assert bodies[2]["last_record_unique_id"] == 2
 
 
-def test_industry_filter_is_sent_only_when_codes_are_given():
+def test_search_asks_for_what_the_config_names():
     bodies = []
     source = USAspendingSource(api_client(search_handler(bodies)))
-    source.search(IngestScope())
-    assert "naics_codes" not in bodies[0]["filters"]  # every industry
-    bodies.clear()
-    source.search(IngestScope(naics_codes=["238220"]))
-    assert bodies[0]["filters"]["naics_codes"] == ["238220"]
-
-
-def test_runs_stored_with_the_old_cap_can_still_be_read():
-    assert IngestScope(**{"dataset": "va_hvac", "max_awards": 2000}).dataset == "va_hvac"
-
+    source.search(IngestionConfig(agency="Department of Energy", award_type_codes=["C"], start_date="2023-10-01"))
+    filters = bodies[0]["filters"]
+    assert filters["award_type_codes"] == ["C"] and filters["agencies"][0]["name"] == "Department of Energy"
+    assert filters["time_period"][0]["start_date"] == "2023-10-01" and "naics_codes" not in filters
 
 
 @pytest.mark.parametrize("bad", [
-    {"naics_codes": ["23; drop"]},
     {"dataset": "Bad Name"},
+    {"award_type_codes": ["Z"]},
     {"start_date": "2024-01-01", "end_date": "2023-01-01"},
-    {"unknown": 1},
 ])
-def test_scope_validation(bad):
+def test_ingestion_config_validation(bad):
     with pytest.raises(ValueError):
-        IngestScope(**bad)
+        IngestionConfig(**bad)
 
 
 class FakeSource(AwardSource):
@@ -114,7 +108,7 @@ class FakeSource(AwardSource):
         self.count, self.broken, self.fail_transactions = count, dict(broken or {}), fail_transactions
         self.calls = []
 
-    def search(self, scope):
+    def search(self, options):
         return [{"generated_internal_id": f"a{i}"} for i in range(self.count)]
 
     def resolve_piid(self, piid):
@@ -141,18 +135,15 @@ class FakeRepository(IngestRepository):
         self.attempts, self.errors, self.workers = {}, {}, {}
         self.published, self.failure, self.running, self.run_status = False, None, False, "running"
 
-    def create_run(self, scope):
+    def create_run(self, options):
         if self.running:
             raise RunInProgress("Another ingestion is already running.")
         self.running = True
         return 1
 
-    def restart_run(self, run_id):
-        self.failure, self.run_status = None, "running"
-
     def get_run(self, run_id):
         status = "failed" if self.failure else self.run_status
-        return IngestRun(run_id=1, dataset="d", status=status, scope=IngestScope())
+        return AwardsReport(run_id=1, dataset="va", status=status)
 
     def register_awards(self, run_id, award_ids):
         for award_id in award_ids:
@@ -178,16 +169,16 @@ class FakeRepository(IngestRepository):
         self.failure = error
 
 
-def make_service(source, repository, rounds=3):
+def make_indexer(source, repository, rounds=3):
     pauses = []
-    service = IngestService(source, repository, workers=3, retry_rounds=rounds, sleep=pauses.append)
-    return service, pauses
+    indexer = AwardsIndexer(source, repository, IngestionConfig(workers=3, award_retry_rounds=rounds), sleep=pauses.append)
+    return indexer, pauses
 
 
 def test_complete_run_is_published_and_records_the_worker():
     repository = FakeRepository()
-    service, pauses = make_service(FakeSource(), repository)
-    service.run(1)
+    indexer, pauses = make_indexer(FakeSource(), repository)
+    indexer.run()
 
     assert repository.published and set(repository.status.values()) == {"done"}
     assert all(w.startswith("ingest") for w in repository.workers.values())
@@ -196,87 +187,79 @@ def test_complete_run_is_published_and_records_the_worker():
 
 def test_failed_award_is_retried_in_later_rounds_until_it_works():
     source, repository = FakeSource(broken={"a2": 2}), FakeRepository()  # fails twice, then works
-    service, pauses = make_service(source, repository)
-    service.run(1)
+    indexer, pauses = make_indexer(source, repository)
+    indexer.run()
 
     assert repository.published
     assert repository.attempts["a2"] == 3  # first pass plus two retry rounds
     assert pauses == [5, 10]  # pause grows each round
 
 
-def test_award_that_never_works_stops_after_three_retry_rounds_and_is_not_published():
+def test_award_that_never_works_is_retried_three_rounds_then_left_out():
     source, repository = FakeSource(broken={"a2": None}), FakeRepository()
-    service, pauses = make_service(source, repository)
-    service.run(1)
+    indexer, pauses = make_indexer(source, repository)
+    indexer.run()
 
-    assert not repository.published
+    assert repository.published and repository.status["a2"] != "done"
     assert repository.attempts["a2"] == 4  # first pass plus three retry rounds
     assert repository.attempts["a1"] == 1  # healthy awards are not fetched again
-    assert "1 awards still failing" in repository.failure
+    assert repository.failure is None
     assert pauses == [5, 10, 20]
 
 
 def test_failure_records_which_call_failed_and_why():
     repository = FakeRepository()
-    service, _ = make_service(FakeSource(count=1, fail_transactions=True), repository, rounds=0)
-    service.run(1)
+    indexer, _ = make_indexer(FakeSource(count=1, fail_transactions=True), repository, rounds=0)
+    indexer.run()
 
     assert repository.errors["a0"] == ("transactions", "transactions down")
 
 
-def test_resume_gets_a_fresh_set_of_rounds_and_skips_finished_awards():
-    source, repository = FakeSource(broken={"a2": None}), FakeRepository()
-    service, _ = make_service(source, repository, rounds=1)
-    service.run(1)
-    assert not repository.published
-
-    source.broken, source.calls = {}, []
-    service.resume(1)
-    service.run(1)
-    assert source.calls == ["a2"] and repository.published
-
-
-def test_stops_early_when_the_api_looks_down():
-    source = FakeSource(count=500, broken={f"a{i}": None for i in range(500)})
+def test_nothing_is_published_when_no_award_can_be_fetched():
     repository = FakeRepository()
-    service, pauses = make_service(source, repository)
-    service.run(1)
+    indexer, _ = make_indexer(FakeSource(broken={f"a{i}": None for i in range(5)}), repository)
+    indexer.run()
 
-    assert "stopped early" in repository.failure and pauses == []  # no retry rounds
+    assert not repository.published and repository.failure == "no award could be fetched"
+
+
+def test_many_failures_do_not_stop_the_run():
+    source = FakeSource(count=60, broken={f"a{i}": None for i in range(40)})
+    repository = FakeRepository()
+    indexer, _ = make_indexer(source, repository)
+    indexer.run()
+
+    assert repository.published and len(repository.unfinished_award_ids(1)) == 40
 
 
 def test_command_loads_and_publishes():
     repository = FakeRepository()
-    service, _ = make_service(FakeSource(), repository)
-    assert main(["--dataset", "va_hvac", "--naics", "238220"], service) == 0
+    indexer, _ = make_indexer(FakeSource(), repository)
+    assert main([], indexer) == 0
     assert repository.published
 
 
-def test_command_refuses_a_second_run_and_a_bad_scope():
+def test_command_refuses_a_second_run():
     repository = FakeRepository()
     repository.running = True
-    service, _ = make_service(FakeSource(), repository)
-    assert main([], service) == 1
-    assert main(["--naics", "not-a-code"], service) == 2
+    indexer, _ = make_indexer(FakeSource(), repository)
+    assert main([], indexer) == 1
     assert not repository.published
 
 
-def test_command_reports_a_failed_run_and_resumes_it():
-    source, repository = FakeSource(broken={"a2": None}), FakeRepository()
-    service, _ = make_service(source, repository, rounds=0)
-    assert main([], service) == 1
-
-    source.broken = {}
-    assert main(["--resume", "1"], service) == 0 and repository.published
+def test_command_exits_1_for_a_failed_run():
+    repository = FakeRepository()
+    indexer, _ = make_indexer(FakeSource(broken={f"a{i}": None for i in range(5)}), repository, rounds=0)
+    assert main([], indexer) == 1 and not repository.published
 
 
-def test_interrupting_a_run_marks_it_failed_so_it_can_be_resumed():
+def test_interrupting_a_run_marks_it_failed_so_it_does_not_block_the_next():
     class Interrupted(FakeSource):
-        def search(self, scope):
+        def search(self, options):
             raise KeyboardInterrupt
 
     repository = FakeRepository()
-    service, _ = make_service(Interrupted(), repository)
+    indexer, _ = make_indexer(Interrupted(), repository)
     with pytest.raises(KeyboardInterrupt):
-        service.run(1)
+        indexer.run()
     assert repository.failure == "interrupted"

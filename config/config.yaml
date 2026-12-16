@@ -24,6 +24,12 @@ token_budget:
 
 # USAspending ingestion
 ingestion:
+  base_url: https://api.usaspending.gov/api/v2
+  dataset: va  # name of the loaded set in the database
+  agency: Department of Veterans Affairs
+  award_type_codes: [D]  # A BPA call, B purchase order, C delivery order, D definitive contract
+  start_date: 2021-10-01  # awards first signed in this range (FY2022-2024)
+  end_date: 2024-09-30
   workers: 10
   requests_per_second: 8  # shared by all workers
   max_retries: 5  # per request, with backoff
@@ -32,6 +38,7 @@ ingestion:
 
 # MCP tools
 tools:
+  ecfr_base_url: https://www.ecfr.gov/api
   cache_ttl_hours: 24  # how long a fetched award is reused before refetching
   sql_max_rows: 50
   sql_timeout_seconds: 5

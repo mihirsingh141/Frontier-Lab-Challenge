@@ -7,9 +7,9 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from src.config import AppConfig, Settings
+from src.config import AppConfig, IngestionConfig, Settings
 from src.errors import ConfigError
-from src.ingest.awards.models import AwardResult, AwardSolicitation, IngestRun, IngestScope
+from src.ingest.awards.models import AwardResult, AwardSolicitation, AwardsReport
 
 
 class RunInProgress(Exception):
@@ -34,14 +34,11 @@ class CacheEntry(BaseModel):
 
 class IngestRepository(ABC):
     @abstractmethod
-    def create_run(self, scope: IngestScope) -> int: ...
+    def create_run(self, options: IngestionConfig) -> int:
+        """Start a run and record what it covers."""
 
     @abstractmethod
-    def restart_run(self, run_id: int) -> None:
-        """Mark a failed run as running again."""
-
-    @abstractmethod
-    def get_run(self, run_id: int) -> IngestRun | None: ...
+    def get_run(self, run_id: int) -> AwardsReport | None: ...
 
     @abstractmethod
     def register_awards(self, run_id: int, award_ids: list[str]) -> None:
@@ -59,7 +56,7 @@ class IngestRepository(ABC):
 
     @abstractmethod
     def publish(self, run_id: int) -> None:
-        """Transform the run's raw data and mark it succeeded, all or nothing."""
+        """Transform the run's fetched awards and mark it succeeded, in one transaction."""
 
     @abstractmethod
     def fail(self, run_id: int, error: str) -> None: ...

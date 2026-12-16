@@ -389,3 +389,18 @@ def test_indexer_can_be_told_which_solicitations_to_read():
     packages = {"S1": {"a.docx": word_file("one " * 20)}, "S2": {"b.docx": word_file("two " * 20)}}
     report, index, awards = run_indexer(packages, solicitations=["S2"])
     assert awards.only == ["S2"] and {c.solicitation_number for c in index.chunks} == {"S2"}
+
+
+def test_a_solicitation_that_cannot_be_listed_is_skipped() -> None:
+    class Broken(FakeSource):
+        def files(self, solicitation_number, awarded_on):
+            if solicitation_number == "S1":
+                raise RuntimeError("listing failed")
+            return super().files(solicitation_number, awarded_on)
+
+    index = RecordingIndex()
+    classifier = CachedClassifier(RuleClassifier(Settings(_env_file=None), load_app_config()), Path("/nonexistent/c.json"))
+    packages = {"S1": {}, "S2": {"b.docx": word_file("two " * 20)}}
+    report = DocumentIndexer(FakeAwards([award("S1"), award("S2")]), Broken(packages), classifier, chunker_of(1500),
+                             FakeEmbedder(), index, DocumentsConfig()).run()
+    assert report.solicitations_failed == ["S1"] and report.files_indexed == 1

@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from src.ingest.awards.models import IngestScope
+from src.config import IngestionConfig
 from src.utils.http.json_client import JsonApiClient
 
 PAGE_SIZE = 100  # the API rejects anything larger
@@ -10,7 +10,7 @@ PAGE_SIZE = 100  # the API rejects anything larger
 
 class AwardSource(ABC):
     @abstractmethod
-    def search(self, scope: IngestScope) -> list[dict]:
+    def search(self, options: IngestionConfig) -> list[dict]:
         """All matching awards. Each has 'generated_internal_id'."""
 
     @abstractmethod
@@ -28,18 +28,16 @@ class USAspendingSource(AwardSource):
     def __init__(self, api: JsonApiClient) -> None:
         self._api = api
 
-    def search(self, scope: IngestScope) -> list[dict]:
+    def search(self, options: IngestionConfig) -> list[dict]:
         filters = {
-            "award_type_codes": scope.award_type_codes,
-            "agencies": [{"type": "awarding", "tier": "toptier", "name": scope.agency}],
+            "award_type_codes": options.award_type_codes,
+            "agencies": [{"type": "awarding", "tier": "toptier", "name": options.agency}],
             "time_period": [{
-                "start_date": scope.start_date.isoformat(),
-                "end_date": scope.end_date.isoformat(),
+                "start_date": options.start_date.isoformat(),
+                "end_date": options.end_date.isoformat(),
                 "date_type": "new_awards_only",
             }],
         }
-        if scope.naics_codes:
-            filters["naics_codes"] = scope.naics_codes
         body = {
             "filters": filters,
             "fields": ["Award ID", "Recipient Name", "Award Amount"],

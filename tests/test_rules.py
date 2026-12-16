@@ -248,8 +248,9 @@ def test_part_xml_gives_real_sections_only():
 
 def test_indexer_embeds_heading_with_text_and_survives_a_bad_part():
     index = FakeIndex()
-    count = RuleIndexer(FakeRules(), chunker_of(2000), FakeEmbedder(), index, RulesSearchConfig()).run()
-    assert count == len(index.stored) == 1  # part 99 failed and was skipped
+    report = RuleIndexer(FakeRules(), chunker_of(2000), FakeEmbedder(), index, RulesSearchConfig()).run()
+    assert report.chunks == len(index.stored) == 1
+    assert report.parts_skipped == ["99"]  # failed and was skipped
     chunk = index.stored[0]
     assert (chunk.citation, chunk.rulebook, chunk.part) == ("FAR 52.243-4", "FAR", "52")
     # the vector was made from "citation heading\ntext", so it is longer than the text alone
@@ -319,3 +320,13 @@ def test_hybrid_index_writes_the_same_chunks_to_both_stores():
     assert isinstance(vector.docs[0], VectorDocument) and vector.docs[0].vector == [0.5, 0.25]
     assert lexical.docs[0] == Document("52.1#0", "Heading", "Body", lexical.docs[0].metadata)
     assert lexical.docs[0].metadata["rulebook"] == "FAR" and vector.docs[0].id == lexical.docs[0].id
+
+
+def test_a_part_that_cannot_be_embedded_is_skipped() -> None:
+    class Failing(FakeEmbedder):
+        def embed_documents(self, texts):
+            raise RuntimeError("embedding service down")
+
+    index = FakeIndex()
+    report = RuleIndexer(FakeRules(), chunker_of(2000), Failing(), index, RulesSearchConfig()).run()
+    assert report.parts_skipped == ["52", "99"] and index.stored == []

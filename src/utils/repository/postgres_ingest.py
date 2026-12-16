@@ -3,7 +3,8 @@
 import psycopg
 from psycopg.types.json import Jsonb
 
-from src.ingest.awards.models import AwardResult, IngestRun, IngestScope
+from src.config import IngestionConfig
+from src.ingest.awards.models import AwardResult, AwardsReport
 from src.utils.repository.base import IngestRepository, RunInProgress
 from src.utils.repository.postgres_database import SQL_DIR, PostgresDatabase
 
@@ -16,32 +17,21 @@ class PostgresIngestRepository(IngestRepository):
     def __init__(self, database: PostgresDatabase) -> None:
         self._database = database
 
-    def create_run(self, scope: IngestScope) -> int:
+    def create_run(self, options: IngestionConfig) -> int:
         self._database.initialize()
+        # Kept with the run, so agent.baseline_runs can say what the figures cover
+        covers = options.model_dump(mode="json", include={"agency", "award_type_codes", "start_date", "end_date"})
         try:
             with self._database.connect() as db:
                 self._expire_stale(db)
                 row = db.execute(
                     "INSERT INTO meta.ingest_runs (dataset, status, scope) "
                     "VALUES (%s, 'running', %s) RETURNING run_id",
-                    (scope.dataset, Jsonb(scope.model_dump(mode="json"))),
+                    (options.dataset, Jsonb(covers)),
                 ).fetchone()
         except psycopg.errors.UniqueViolation as error:
             raise RunInProgress("Another ingestion is already running.") from error
         return row["run_id"]
-
-    def restart_run(self, run_id: int) -> None:
-        try:
-            with self._database.connect() as db:
-                self._expire_stale(db)
-                db.execute(
-                    "UPDATE meta.ingest_runs SET status = 'running', error = NULL, "
-                    "finished_at = NULL, updated_at = now() "
-                    "WHERE run_id = %s AND status = 'failed'",
-                    (run_id,),
-                )
-        except psycopg.errors.UniqueViolation as error:
-            raise RunInProgress("Another ingestion is already running.") from error
 
     @staticmethod
     def _expire_stale(db: psycopg.Connection) -> None:
@@ -51,11 +41,11 @@ class PostgresIngestRepository(IngestRepository):
             f"WHERE status = 'running' AND updated_at < now() - interval '{STALE_AFTER}'"
         )
 
-    def get_run(self, run_id: int) -> IngestRun | None:
+    def get_run(self, run_id: int) -> AwardsReport | None:
         self._database.initialize()
         with self._database.connect() as db:
             run = db.execute(
-                "SELECT run_id, dataset, status, scope, error, "
+                "SELECT run_id, dataset, status, error, "
                 "  (SELECT count(*) FROM meta.ingest_awards WHERE run_id = r.run_id) AS awards_found, "
                 "  (SELECT count(*) FROM meta.ingest_awards WHERE run_id = r.run_id "
                 "     AND status = 'done') AS awards_loaded, "
@@ -71,7 +61,7 @@ class PostgresIngestRepository(IngestRepository):
                 "WHERE run_id = %s AND status = 'failed' ORDER BY award_id LIMIT %s",
                 (run_id, FAILURES_SHOWN),
             ).fetchall()
-        return IngestRun.model_validate({**run, "failures": failures})
+        return AwardsReport.model_validate({**run, "failures": failures})
 
     def register_awards(self, run_id: int, award_ids: list[str]) -> None:
         with self._database.connect() as db, db.cursor() as cursor:

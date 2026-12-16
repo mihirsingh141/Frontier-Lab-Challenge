@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from opensearchpy import OpenSearch, helpers
 
 from src.config import Settings
+from src.errors import NothingToIndex
 from src.utils.store.models import StoreHit
 
 
@@ -48,7 +49,10 @@ def replace_index(client: OpenSearch, alias: str, body: dict, actions: Iterable[
     fresh = f"{alias}-{int(time.time())}"
     client.indices.create(index=fresh, body=body)
     try:
-        helpers.bulk(client, ({**action, "_index": fresh} for action in actions), chunk_size=200)
+        written, _ = helpers.bulk(client, ({**action, "_index": fresh} for action in actions), chunk_size=200)
+        if not written:
+            # For example every item failed: keep what is being searched now
+            raise NothingToIndex("Nothing to index; the current index was kept.")
     except Exception:
         client.indices.delete(index=fresh)  # leave nothing half-built behind
         raise
