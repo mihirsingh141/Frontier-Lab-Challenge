@@ -162,7 +162,8 @@ TEST_POSTGRES=1 TEST_OPENSEARCH=1 uv run pytest
 
 ## Evaluation
 
-**Golden cases:** 26 in `eval/cases/`, one YAML file each. Expected values come from SQL, not from
+**Golden cases:** 10 in `eval/cases/`, one YAML file each, chosen to cover every category at
+lower cost; the other 16 are kept in `eval/cases_extra/` (run them with `--cases eval/cases_extra`). Expected values come from SQL, not from
 model answers. Each turn is scored from its trace: the *answer* (facts, citations, refusals, an LLM
 judge) and the *process* (tool errors, hand-offs, analysts called, tool-call limit) apart. Needs
 the containers and data, not the API.
