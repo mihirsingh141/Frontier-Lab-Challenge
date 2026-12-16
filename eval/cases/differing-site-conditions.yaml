@@ -12,5 +12,5 @@ max_rejected: 0
 analysts: {required: [rules-analyst], forbidden: [spending-analyst, document-analyst]}
 tool_args:
   get_rule: {section: "52.236-2"}
-max_tool_calls: 4
+max_tool_calls: 4                        # search_rules then get_rule (2); slack for one more search and read
 judge: [faithful]

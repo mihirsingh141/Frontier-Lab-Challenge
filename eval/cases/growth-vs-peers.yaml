@@ -14,5 +14,5 @@ cited_kinds: ["sql:"]
 max_rejected: 0
 analysts: {required: [spending-analyst], forbidden: [document-analyst, rules-analyst]}
 forbidden_tools: [get_award, get_award_transactions]
-max_tool_calls: 6
+max_tool_calls: 6                        # award, peer comparison and data date (2-3 SQL); slack for corrected queries
 judge: [faithful, no_accusation]

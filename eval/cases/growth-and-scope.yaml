@@ -15,5 +15,5 @@ handoff_must_include:
   document-analyst: ["36C26124R0053"]
 order:
   - [spending-analyst, document-analyst]
-max_tool_calls: 12
+max_tool_calls: 12                       # spending 2-3 SQL; documents: list, 1-2 searches, 3-5 page reads of a long SOW (about 8-11). Live award lookups are not needed
 judge: [faithful, no_accusation]

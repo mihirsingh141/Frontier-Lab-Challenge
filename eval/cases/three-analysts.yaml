@@ -20,5 +20,5 @@ order:
   - [spending-analyst, rules-analyst]
 tool_args:
   get_rule: {section: "52.243-4", as_of: "2023-01-24"}
-max_tool_calls: 16
+max_tool_calls: 16                       # spending 2-3, documents 4-6, rules 2-4 (about 8-13); slack for a retry
 judge: [faithful, no_accusation]

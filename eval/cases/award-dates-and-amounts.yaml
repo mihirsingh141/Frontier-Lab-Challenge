@@ -12,5 +12,5 @@ cited_kinds: ["sql:"]
 max_rejected: 0
 analysts: {required: [spending-analyst], forbidden: [document-analyst, rules-analyst]}
 forbidden_tools: [get_award, get_award_transactions]
-max_tool_calls: 4
+max_tool_calls: 4                        # one SQL query has every figure; slack for a data-date query and a corrected query
 judge: [faithful]
