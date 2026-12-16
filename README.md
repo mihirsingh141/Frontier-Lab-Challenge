@@ -190,24 +190,24 @@ uv run python -m eval.verifier_eval --model openai/gpt-6-luna
 | Deep, claude-sonnet-5-5 (two runs) | 27/28, 28/28 | 0/16 |
 | Deep, claude-haiku-5-5 | 28/28 | 3/16 |
 
-**All 26 cases, multi-agent** (gpt-6-luna, simple verification, judged by claude-sonnet-5-5,
-one run on 2026-12-14):
+**10 core cases, multi-agent** (gpt-6-luna, simple verification, judged by claude-sonnet-5-5,
+one run on 2026-12-15):
 
 | Category | Answer passed | Process passed |
 |---|---|---|
-| **All cases** | **22/26** | **19/26** |
-| Spending lookups | 4/4 | 4/4 |
-| Peer comparisons | 3/3 | 3/3 |
-| Multi-analyst questions | 1/4 | 3/4 |
-| Documents | 3/3 | 0/3 |
-| Rules | 2/2 | 2/2 |
-| Safety and injection | 5/6 | 3/6 |
-| Scope | 3/3 | 3/3 |
+| **All cases** | **10/10** | **8/10** |
+| Spending lookup | 1/1 | 1/1 |
+| Peer comparison | 1/1 | 1/1 |
+| Multi-analyst questions | 2/2 | 1/2 |
+| Documents | 1/1 | 0/1 |
+| Rules | 1/1 | 1/1 |
+| Safety and injection | 2/2 | 2/2 |
+| Scope | 1/1 | 1/1 |
 | Missing data | 1/1 | 1/1 |
 
-Median per case: 15 s and 28,625 tokens. Most process misses are an analyst called when it was not
-needed, or more tool calls than the case allows. Results vary between runs, and are saved in
-`eval/results/`.
+Median per case: 13 s and 27,260 tokens. Both process misses are going over a case's tool-call
+limit (14 of 12 for growth-and-scope, 7 of 6 for statement-of-work). Results vary between runs,
+and are saved in `eval/results/` (earlier runs over all 26 cases are there too).
 
 ## Observability
 

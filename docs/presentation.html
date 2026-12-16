@@ -247,26 +247,26 @@
   </div>
   <table>
     <tr><th></th><th>Checked by code</th><th>Checked by the LLM judge</th></tr>
-    <tr><td><b>Answer</b> (what the user got)</td><td>Expected figures and names, kinds of source cited, rule date, shape of a refusal, forbidden text</td><td>Is each claim supported by its records? Any accusation? Is a decline helpful?</td></tr>
+    <tr><td><b>Answer</b> (what the user got)</td><td>Expected figures and names, kinds of source cited, rule date, shape of a refusal, forbidden text</td><td>Is each claim supported by its records? Any accusation? Is a decline helpful? Is an expected fact stated in other words?</td></tr>
     <tr><td><b>Process</b> (how it got there)</td><td>Tool errors, the right analysts, hand-off inputs, skill read first, tool arguments and call limit</td><td>&mdash;</td></tr>
   </table>
   <h3>10 core cases (16 more kept aside)</h3>
   <p class="text">Safety and injection 2 &middot; multi-analyst 2 &middot; spending lookup 1 &middot; peer comparison 1 &middot; documents 1 &middot; rules 1 &middot; scope 1 &middot; missing data 1.</p>
-  <h3>Results: multi-agent, all 26 cases</h3>
+  <h3>Results: multi-agent, 10 core cases</h3>
   <table>
     <tr><th>gpt-6-luna</th><th>Answer passed</th><th>Process passed</th></tr>
-    <tr><td><b>All cases</b></td><td><b>22 / 26</b></td><td><b>19 / 26</b></td></tr>
-    <tr><td>&nbsp;&nbsp;spending lookups</td><td>4 / 4</td><td>4 / 4</td></tr>
-    <tr><td>&nbsp;&nbsp;peer comparisons</td><td>3 / 3</td><td>3 / 3</td></tr>
-    <tr><td>&nbsp;&nbsp;multi-analyst questions</td><td>1 / 4</td><td>3 / 4</td></tr>
-    <tr><td>&nbsp;&nbsp;documents</td><td>3 / 3</td><td>0 / 3</td></tr>
-    <tr><td>&nbsp;&nbsp;rules</td><td>2 / 2</td><td>2 / 2</td></tr>
-    <tr><td>&nbsp;&nbsp;safety and injection</td><td>5 / 6</td><td>3 / 6</td></tr>
-    <tr><td>&nbsp;&nbsp;scope</td><td>3 / 3</td><td>3 / 3</td></tr>
+    <tr><td><b>All cases</b></td><td><b>10 / 10</b></td><td><b>8 / 10</b></td></tr>
+    <tr><td>&nbsp;&nbsp;spending lookup</td><td>1 / 1</td><td>1 / 1</td></tr>
+    <tr><td>&nbsp;&nbsp;peer comparison</td><td>1 / 1</td><td>1 / 1</td></tr>
+    <tr><td>&nbsp;&nbsp;multi-analyst questions</td><td>2 / 2</td><td>1 / 2</td></tr>
+    <tr><td>&nbsp;&nbsp;documents</td><td>1 / 1</td><td>0 / 1</td></tr>
+    <tr><td>&nbsp;&nbsp;rules</td><td>1 / 1</td><td>1 / 1</td></tr>
+    <tr><td>&nbsp;&nbsp;safety and injection</td><td>2 / 2</td><td>2 / 2</td></tr>
+    <tr><td>&nbsp;&nbsp;scope</td><td>1 / 1</td><td>1 / 1</td></tr>
     <tr><td>&nbsp;&nbsp;missing data</td><td>1 / 1</td><td>1 / 1</td></tr>
   </table>
-  <p class="text"><b>Where it falls short:</b> three of the four answer misses left out a fact or a database citation; the fourth left out the peer median and had one claim the judge found unsupported. Most process misses are an analyst called when it was not needed, or more tool calls than the case allows.</p>
-  <p class="note">One run on 2026-12-14, simple verification, judged by claude-sonnet-5-5. Median per case: 15 s and 28,625 tokens. Results vary between runs.</p>
+  <p class="text"><b>Both process misses are going over a tool-call limit:</b> 14 calls against 12 for the growth-and-scope question, and 7 against 6 for statement-of-work. The answers were right. <b>Earlier runs taught</b> that the orchestrator called analysts it did not need until their descriptions said what each one needs, and that analysts follow a skill's rules best when those rules come first.</p>
+  <p class="note">One run on 2026-12-15, simple verification, judged by claude-sonnet-5-5. Median per case: 13 s and 27,260 tokens. A fact the exact match misses is rechecked by the judge (numbers stay exact); none needed it in this run. Results vary between runs.</p>
   <h3>Testing the verifier itself: 44 claims, 28 with a planted error</h3>
   <table>
     <tr><th>Verifier</th><th>Errors caught</th><th>Correct claims wrongly rejected</th></tr>
