@@ -129,26 +129,20 @@ a single slip and each extra tool is one more choice for the model.
 **One line for the interview:** "Search finds passages, but only the list shows what the whole
 package holds, including what cannot be read."
 
-## Why awards ingestion can resume and rules ingestion cannot
+## Why no ingestion can resume (awards resume removed 2026-12-15)
 
-**Awards** (about 27 minutes for 6,202 awards, at least two API calls each):
+Awards ingestion used to have `--resume`. It was removed for simplicity and consistency: none of
+the three resumes now, this is not a production system, and the point of the project is the agent
+design.
 
-- Each award is saved in Postgres as it arrives, with a status row, so finished work survives a
-  failure and `--resume` fetches only the rest.
-- Publishing is all or nothing, so without resume one bad award would mean fetching all of them again.
-- The status rows are needed anyway (retry rounds, publish check), so resume added very little.
-
-**Rules** (about 30 minutes according to the README; not timed for this note):
-
-- One command rebuilds everything. A failed build is deleted and the old index keeps serving.
-- Resume would be much more work: keep the half-built indexes, record the run and which parts are
-  fully written, and do that for both the keyword and the vector store.
-- One part that fails to download or parse is skipped, not fatal, so the index can go live with gaps.
-
-**Honest position:** there is no note that the two were weighed against each other when built. A
-late failure in a rules build does lose the whole run.
+- **Cost:** a failed load starts over. That is about 27 minutes for awards and about 30 for rules
+  (the README figure, not timed for this note).
+- **What stayed:** awards still retry failed calls and failed awards. One that keeps failing is left out and listed
+  in the run's summary; nothing is published if nothing loads.
+  A rules or documents build does the same for a part or file that fails, and keeps the old index
+  if nothing at all is indexed.
 
 **What I would do next:** cache embeddings by a hash of the model name and chunk text. A rerun would
 still download and write everything but skip embeddings already paid for. It wraps the embedder, so
-the indexer and stores do not change. How much time it saves is not measured. I would also record
-each run (rules date, failed parts) and keep the old index if any part failed.
+the indexer and stores do not change. How much time it saves is not measured. For a real system I
+would also add resume to all three.

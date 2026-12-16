@@ -168,7 +168,7 @@ docker-compose.yml    api, postgres, opensearch, mlflow
 
 | Store | Holds | Created by | Updated by |
 |---|---|---|---|
-| Peer baseline (Postgres `agent` views) | Awards (with description, solicitation number, period dates) and transactions | `make ingest-awards`; published only if complete | New run; the derived columns can be rebuilt from stored raw responses |
+| Peer baseline (Postgres `agent` views) | Awards (with description, solicitation number, period dates) and transactions | `make ingest-awards`; awards that keep failing are left out and listed | New run; the derived columns can be rebuilt from stored raw responses |
 | Response cache (Postgres) | Single-award API responses and `get_rule` text | First lookup | Replaced after 24h |
 | Rules index (OpenSearch `rules-lexical`, `rules-vector`) | All of Title 48, 17,941 chunks | `make index-rules` (about 30 min) | Rerun; the old index serves until the new one is complete |
 | Document index (OpenSearch `documents-lexical`, `documents-vector`) | 4 packages, 85 files, 7,461 chunks; 11 files have no extractable text (scans, images) | `make index-documents` | Rerun; unchanged files skipped |

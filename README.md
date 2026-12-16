@@ -109,11 +109,11 @@ make ingest-awards
 ```
 
 This loads every VA definitive contract first signed in FY2022-2024, in every industry. Failed
-awards are retried. A run with failures left is not published: the command prints its run number,
-and `make ingest-awards ARGS="--resume 3"` fetches what it still lacks (`--status 3` shows it).
+awards are retried; any that still fail are left out and the rest are published
+(the summary at the end lists them). The rules and document indexes
+work the same way. A load that fetches or indexes nothing keeps the data already there.
 
-`--naics 238220` narrows a load to one industry. Give it its own `--dataset` name, and do not load
-it next to a set that already holds those awards: they would be counted twice.
+The agency, contract types and dates are set under `ingestion` in `config/config.yaml`.
 
 **2. Rules index** (about 30 minutes; without it, rule search falls back to eCFR keyword search):
 

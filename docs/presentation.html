@@ -157,11 +157,11 @@
   <h3 style="margin-top:30px">Loading the data</h3>
   <table>
     <tr><th></th><th>How it loads</th><th>When something fails</th></tr>
-    <tr><td><b>Awards</b><br><code>make ingest-awards</code></td><td>Search, then fetch each award and its transactions with 10 threads under one rate limit. Raw responses are stored, then published in one database transaction.</td><td>Failed awards are retried. Nothing is published unless every award loaded, and a failed run can be resumed.</td></tr>
-    <tr><td><b>Rules</b><br><code>make index-rules</code></td><td>Download each part of 48 CFR, split sections into chunks, embed, and build a new index before switching to it.</td><td>A failed build leaves the old index in place. A part that cannot be read is skipped and logged.</td></tr>
-    <tr><td><b>Documents</b><br><code>make index-documents</code></td><td>Extract text page by page, label each file&rsquo;s type, chunk, embed, then switch indexes.</td><td>A bad file is skipped and reported. A scan or drawing is listed as unreadable, not searched.</td></tr>
+    <tr><td><b>Awards</b><br><code>make ingest-awards</code></td><td>Search, then fetch each award and its transactions with 10 threads under one rate limit. Raw responses are stored, then published in one database transaction.</td><td>Failed awards are retried, then left out and listed. If none load, nothing is published.</td></tr>
+    <tr><td><b>Rules</b><br><code>make index-rules</code></td><td>Download each part of 48 CFR, split sections into chunks, embed, and build a new index before switching to it.</td><td>A part that fails is skipped and listed. If nothing is indexed, the old index stays.</td></tr>
+    <tr><td><b>Documents</b><br><code>make index-documents</code></td><td>Extract text page by page, label each file&rsquo;s type, chunk, embed, then switch indexes.</td><td>A bad file is skipped and reported; if nothing is indexed, the old index stays. A scan or drawing is listed as unreadable.</td></tr>
   </table>
-  <p class="note">Awards are stricter because answers compare them with each other: a missing award would shift peer figures without anyone seeing it. The two search indexes can go live with gaps, which is the next thing to tighten.</p>
+  <p class="note">All three can go live with a few items missing. For awards that can shift peer figures slightly; answers do not say so yet, which is the next thing to tighten.</p>
 </section>
 
 <section id="llm">
