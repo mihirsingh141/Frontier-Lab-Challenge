@@ -28,17 +28,23 @@ def build_subagents(
     definitions = [
         (
             "spending-analyst",
-            "Award facts, cost growth against peers, competition and vendor history.",
+            "Looks up VA award data: vendor, amounts, dates, description, solicitation number,"
+            " cost growth against peers, competition and vendor history. Not needed just to find"
+            " something the user already gave.",
             prompts.SPENDING_ANALYST,
         ),
         (
             "document-analyst",
-            "What the solicitation, scope of work and amendments say.",
+            "Reads solicitation files: scope of work, specifications, amendments, questions and"
+            " answers. Needs a solicitation number (not a contract number): if the user gave"
+            " one, call this analyst directly. Only a few packages are indexed.",
             prompts.DOCUMENT_ANALYST,
         ),
         (
             "rules-analyst",
-            "Which federal acquisition rules apply.",
+            "Finds and quotes FAR and VAAR text. Needs the date to read the rules as of: use the"
+            " user's if they gave one, otherwise the award's signing date from the"
+            " spending-analyst.",
             prompts.RULES_ANALYST,
         ),
     ]

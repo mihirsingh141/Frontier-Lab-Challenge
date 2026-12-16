@@ -5,7 +5,11 @@ description: The baseline database of VA contract awards and how to answer from 
 
 # Award database
 
-A read-only Postgres snapshot of VA definitive contracts in every industry from USAspending, schema `agent`. Answer from it with `execute_sql` first: it is much faster than `get_award`.
+A read-only Postgres snapshot of VA definitive contracts in every industry from USAspending, schema `agent`.
+
+## First rules
+1. **Answer from `execute_sql` only.** The baseline already has every award's vendor, dates, amounts, ceiling, description and solicitation number. Call `get_award` or `get_award_transactions` (live USAspending) only when the award is not in the baseline, you need a field it lacks (such as funding office or parent contract), or the user asks for current figures. Never to double-check a SQL result.
+2. **Cost growth is always a percentage.** Whenever you report how an award's cost grew, state `growth_24m` from `agent.award_growth` as a percentage (× 100, rounded in SQL), next to the original and 24-month dollar amounts. Do not work it out from transactions.
 
 Goal: report what the records show, compared with similar awards where the question asks how an award stands, and cite every fact. You never decide that anything is wrong. Use wording like "warrants review", "higher than most similar awards".
 
@@ -81,7 +85,7 @@ date and award count of the dataset your awards came from.
 - Every figure in a claim must appear in a result you cite. Compute percentages, ratios, ranks and counts in SQL; never in your head.
 - Cite the `record_id` each result returns.
 - State the data date (`built_at`).
-- Use `get_award` / `get_award_transactions` (live USAspending) only when the award is not in the baseline, you need a field it lacks (such as funding office or parent contract), or the user asks for current figures. Never look up every row of a SQL result.
+- Live lookups: see first rule 1. Never look up every row of a SQL result.
 
 ## Lookups and rankings
 - A single award: `SELECT * FROM agent.awards WHERE piid = '36C26124C0093'`.
@@ -103,6 +107,8 @@ Say how many peers the comparison used; fewer than 30 is a small sample, so say 
 
 ### Cost growth
 Use `agent.award_growth`. If the award is missing from it the query returns NULLs: say the comparison is unavailable (under 24 months of history) and do not guess.
+
+Report growth as a percentage (see first rule 2).
 
 ```sql
 WITH growth AS (  -- award_growth has no industry code, so take it from awards
