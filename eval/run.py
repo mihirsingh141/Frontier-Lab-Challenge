@@ -5,7 +5,8 @@ trace. Needs Postgres, OpenSearch and MLflow running (make up), not the API.
   uv run python -m eval.run --model openai/gpt-6-luna --case competition-and-rule
   uv run python -m eval.run --rescore <run name>                      score stored traces again
   add --no-judge to run the code checks only
-  add --cases eval/cases_long for the long multi-part tasks instead of the golden set
+  add --cases eval/cases_long for the long multi-part tasks instead of the golden set,
+  or --cases eval/cases_extra for the 16 cases kept out of the core set to save cost
   add --agent single to run the single-agent baseline: answers and cost compare directly with
   multi-agent; process checks about analysts and hand-offs are skipped
 
@@ -23,7 +24,7 @@ import mlflow
 
 from eval.cases import CASES_DIR, Case, load_cases
 from eval.checks import CheckResult, run_code_checks
-from eval.judge import Judge, LlmJudge, run_judge_checks
+from eval.judge import Judge, LlmJudge, recheck_facts, run_judge_checks
 from eval.poison import Poison, current_poison, poison_results
 from eval.process_checks import run_process_checks
 from eval.report import log_scores, to_row, write_results
@@ -104,10 +105,14 @@ async def rescore(run_name: str, judge: Judge | None, judge_name: str | None,
 async def score(case: Case, turn: TurnTrace, judge: Judge | None, judge_name: str | None,
                 error: str | None, agent: str = "multi") -> dict:
     results: list[CheckResult] = run_code_checks(case, turn) + run_process_checks(case, turn, agent == "single")
-    if judge and (case.judge or case.expectation):
+    if judge and (case.judge or case.expectation or case.facts):
         mlflow.tracing.disable()  # the judge's own model calls would clutter the experiment
         try:
             results += await run_judge_checks(case.judge, turn, judge, case.expectation)
+            if case.facts and turn.complete:
+                # A missed phrase may just be worded differently: the judge rechecks it
+                results = [await recheck_facts(case, turn, judge) if r.name == "facts" and not r.passed else r
+                           for r in results]
         finally:
             mlflow.tracing.enable()
     log_scores(turn.trace_id, results, judge_name)

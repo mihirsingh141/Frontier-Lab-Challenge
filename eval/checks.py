@@ -5,7 +5,7 @@ got there is checked in process_checks."""
 import re
 from dataclasses import dataclass
 
-from eval.cases import Case
+from eval.cases import Case, Fact
 from eval.trace_reader import TurnTrace
 
 # A number standing alone: "$1,234.5", "10.5%", "239". Digits inside IDs such as
@@ -55,9 +55,13 @@ def _words(text: str) -> str:
     return re.sub(r"[\s\-\u2010-\u2015]+", " ", text.lower())
 
 
-def check_facts(case: Case, turn: TurnTrace) -> CheckResult:
+def findings_text(turn: TurnTrace) -> str:
     # Only verified findings count: a fact in a rejected claim or the reply was not shown as checked
-    text = " ".join(finding.claim for finding in turn.verified)
+    return " ".join(finding.claim for finding in turn.verified)
+
+
+def missed_facts(case: Case, turn: TurnTrace) -> list[Fact]:
+    text = findings_text(turn)
     numbers = numbers_in(text)
     missed = []
     for fact in case.facts:
@@ -66,10 +70,23 @@ def check_facts(case: Case, turn: TurnTrace) -> CheckResult:
         else:
             found = any(_words(phrase) in _words(text) for phrase in fact.any_of)
         if not found:
-            missed.append(fact.name)
-    found_count = len(case.facts) - len(missed)
-    detail = f"{found_count}/{len(case.facts)}" + (f"; missing: {', '.join(missed)}" if missed else "")
-    return CheckResult("facts", not missed, detail)
+            missed.append(fact)
+    return missed
+
+
+def facts_result(case: Case, missed: list[Fact], by_judge: int = 0) -> CheckResult:
+    found = len(case.facts) - len(missed)
+    detail = f"{found}/{len(case.facts)}"
+    if by_judge:
+        detail += f" ({by_judge} found only by the judge)"
+    if missed:
+        detail += f"; missing: {', '.join(fact.name for fact in missed)}"
+    # Marked as the judge's whenever it decided any fact, so a reader can tell
+    return CheckResult("facts", not missed, detail, "judge" if by_judge else "code")
+
+
+def check_facts(case: Case, turn: TurnTrace) -> CheckResult:
+    return facts_result(case, missed_facts(case, turn))
 
 
 def check_cited_kinds(case: Case, turn: TurnTrace) -> CheckResult:

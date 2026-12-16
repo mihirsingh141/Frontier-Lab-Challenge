@@ -8,9 +8,12 @@ from pathlib import Path
 import pytest
 from mlflow.entities import Trace
 
-from eval.cases import Case, load_cases
+from eval.cases import CASES_DIR, Case, load_cases
+
+EXTRA_CASES = CASES_DIR.parent / "cases_extra"
 from eval.checks import numbers_in, run_code_checks
-from eval.judge import Judge, Verdict, run_judge_checks
+from eval.cases import Fact
+from eval.judge import Judge, Verdict, recheck_facts, run_judge_checks
 from eval.process_checks import run_process_checks
 from eval.report import summarize, to_row
 from eval.trace_reader import read_turn
@@ -25,7 +28,7 @@ def turn():
 
 @pytest.fixture(scope="module")
 def case():
-    return load_cases(only=["competition-and-rule"])[0]
+    return load_cases(EXTRA_CASES, only=["competition-and-rule"])[0]
 
 
 def by_name(results):
@@ -33,7 +36,7 @@ def by_name(results):
 
 
 def test_every_case_file_loads():
-    assert len(load_cases()) == 26
+    assert len(load_cases()) == 10 and len(load_cases(EXTRA_CASES)) == 16
 
 
 def test_a_case_id_must_match_its_file_name(tmp_path):
@@ -112,6 +115,36 @@ def test_judge_checks_each_finding_against_its_cited_records(turn):
     assert "ecfr:6.302:2023-01-24" in next(m for m in judge.seen if "6.302" in m.split("Cited")[0])
     assert not result.passed and result.detail.startswith("3/4 supported")
     assert result.source == "judge"
+
+
+class AskedJudge(Judge):
+    """Passes every fact and records what it was asked."""
+
+    def __init__(self):
+        self.asked = []
+
+    async def ask(self, rubric, material):
+        self.asked.append(material)
+        return Verdict(passed=True, reason="stated")
+
+
+def test_judge_rechecks_only_missed_phrase_facts(turn, case):
+    reworded = Fact(name="peer median", any_of=["median of 3"])  # not worded this way in the turn
+    wrong_number = Fact(name="growth", number=999)
+    case = case.model_copy(update={"facts": [*case.facts, reworded, wrong_number]})
+    judge = AskedJudge()
+
+    result = asyncio.run(recheck_facts(case, turn, judge))
+
+    assert len(judge.asked) == 1 and "peer median" in judge.asked[0]  # numbers are never judged
+    assert not result.passed and result.source == "judge"
+    assert result.detail == "6/7 (1 found only by the judge); missing: growth"
+
+
+def test_no_judge_call_when_every_phrase_matched(turn, case):
+    judge = AskedJudge()
+    result = asyncio.run(recheck_facts(case, turn, judge))
+    assert result.passed and result.source == "code" and judge.asked == []
 
 
 def test_summary_scores_answer_and_process_apart(turn, case):

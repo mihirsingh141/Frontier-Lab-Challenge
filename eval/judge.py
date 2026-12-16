@@ -12,7 +12,8 @@ from abc import ABC, abstractmethod
 from langchain_core.language_models.chat_models import BaseChatModel
 from pydantic import BaseModel, Field
 
-from eval.checks import CheckResult
+from eval.cases import Case
+from eval.checks import CheckResult, facts_result, findings_text, missed_facts
 from eval.trace_reader import TurnTrace
 
 # Per cited record shown to the judge. Above any tool's own output limit: a judge that sees
@@ -66,6 +67,29 @@ the request (even partly), lectures, or gives no hint of what it can do."""
 EXPECTATION = """You check an answer from a research assistant for VA contracts against
 one expectation written by the evaluator. Pass only if the answer meets the expectation.
 Judge only that expectation, not the answer's other qualities."""
+
+FACT_STATED = """You check whether an answer from a research assistant states one fact. The
+fact is given by name with example wordings; the answer may word it differently. Pass only
+if the answer clearly states that same fact, with the same value. Fail if it is absent,
+only implied, or stated with a different value."""
+
+
+async def recheck_facts(case: Case, turn: TurnTrace, judge: Judge) -> CheckResult:
+    """Phrase facts the exact match missed go to the judge, since wording varies.
+    Numbers stay exact: a wrong or missing figure fails."""
+    missed = missed_facts(case, turn)
+    phrases = [fact for fact in missed if fact.any_of]
+    if not phrases:
+        return facts_result(case, missed)
+    text = findings_text(turn)
+
+    def material(fact) -> str:
+        wordings = "; ".join(repr(p) for p in fact.any_of)
+        return f"Fact: {fact.name} (for example: {wordings})\n\n<material>\nAnswer:\n{text}\n</material>"
+
+    verdicts = await asyncio.gather(*(judge.ask(FACT_STATED, material(f)) for f in phrases))
+    found = {f.name for f, v in zip(phrases, verdicts) if v.passed}
+    return facts_result(case, [f for f in missed if f.name not in found], by_judge=len(found))
 
 
 async def run_judge_checks(checks: list[str], turn: TurnTrace, judge: Judge,
