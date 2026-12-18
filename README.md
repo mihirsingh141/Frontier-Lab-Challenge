@@ -58,8 +58,10 @@ Streamlit UI  --HTTP (JSON lines)-->  FastAPI
 - **Two verification levels**, picked per message:
   - *Simple:* code checks that each finding cites records a tool really returned.
   - *Deep:* that, then one model call per finding, reading the claim next to its cited records. It
-    rejects wrong figures, wrong contracts, overstatements and unsupported claims.
-- Rejected findings go back once with the reasons. What still fails is dropped.
+    rejects wrong figures, wrong contracts, overstatements and unsupported claims. One more call
+    checks that the reply text only uses facts from the verified findings.
+- Rejected findings, and a rejected reply, go back once with the reasons. What still fails is
+  dropped.
 - **Models:** OpenAI or Anthropic, picked per message (`models` in `config/config.yaml`; default
   `openai/gpt-6-luna`). One model runs every agent in a turn.
 - **Embeddings** (OpenAI) for hybrid keyword + semantic search over rules and documents.
@@ -223,12 +225,14 @@ Details and alternatives are in [DECISIONS.md](DECISIONS.md).
 | Orchestrator + 3 analysts, not one agent | Small tool set and prompt per agent; parallel work | More model calls and latency; hand-offs can go wrong |
 | MCP servers, not direct function calls | Tools usable by other clients; per-agent access by server | Subprocesses and slower startup; all three still share one `.env` |
 | Own SQL baseline, not only the live API | Exact peer comparisons, fast | Data is as old as the last ingestion |
-| Verifier as a fixed step outside the agent | The agent cannot skip it | Deep mode adds a model call per finding |
+| Verifier as a fixed step outside the agent | The agent cannot skip it | Deep mode adds a model call per finding, plus one for the reply |
 
 ## Limitations
 
-- Citations prove where a fact came from. In simple mode, numbers and wording are not checked. The
-  reply text around the findings is not checked in either mode.
+- Citations prove where a fact came from. In simple mode, numbers and wording are not checked, and
+  neither is the reply text around the findings.
+- In deep mode, a reply still adding facts after the retry is removed: the user gets the
+  verified findings without the framing text.
 - A deep check whose model call fails keeps the finding and says it was not checked.
 - Documents cover four solicitations; 11 files have no extractable text (scans, images).
 - The document analyst sometimes cites a page range it did not read exactly, which costs a retry.
@@ -241,7 +245,7 @@ Details and alternatives are in [DECISIONS.md](DECISIONS.md).
 ## What I would do next
 
 - Repeat the evaluation to see the run-to-run spread, and add harder multi-part cases.
-- Check the reply text, and retry a failed deep check before giving up.
+- Retry a failed deep check before giving up.
 - Make second passes cheaper: an analyst sent back starts fresh and may re-read pages. Pass it a
   short note of what was already read and found. Carrying its whole history would cost more, since
   history is resent at every step.

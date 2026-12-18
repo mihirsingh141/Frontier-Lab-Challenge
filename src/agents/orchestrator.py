@@ -13,7 +13,7 @@ from src.agents import prompts
 from src.agents.evidence import EvidenceRecorder, current_recorder
 from src.agents.harness import restrict_default_tools
 from src.agents.subagents import SKILLS_BY_AGENT, build_subagents
-from src.models import InvestigationOutput, InvestigationResult, Rejection
+from src.models import REPLY_REJECTED, InvestigationOutput, InvestigationResult, Rejection
 from src.utils.llm_provider import registered_providers
 
 # Guardrail: maximum graph steps for one agent run
@@ -36,17 +36,26 @@ class Orchestrator(ABC):
 
 
 def verifier_feedback(rejected: list[Rejection], retrying: bool) -> str:
-    problems = "\n".join(f"- {r.finding.claim} ({r.reason})" for r in rejected)
-    action = (
-        "Support them with evidence or drop them. Return only corrected claims, with an empty "
-        "reply."
-        if retrying
-        else "Do not repeat them without new evidence."
-    )
-    return (
-        "[Automated verifier, not the user] These claims were rejected and not shown "
-        f"to the user:\n{problems}\n{action}"
-    )
+    claims = [r for r in rejected if r.category != REPLY_REJECTED]
+    reply = next((r for r in rejected if r.category == REPLY_REJECTED), None)
+    parts = ["[Automated verifier, not the user]"]
+    if claims:
+        problems = "\n".join(f"- {r.finding.claim} ({r.reason})" for r in claims)
+        parts.append(f"These claims were rejected and not shown to the user:\n{problems}")
+    if reply:
+        parts.append(
+            f"Your reply was rejected and not shown to the user ({reply.reason}):\n{reply.finding.claim}"
+        )
+    if not retrying:
+        parts.append("Do not repeat them without new evidence.")
+    elif reply:
+        parts.append(
+            "Support rejected claims with evidence or drop them, and return only corrected claims. "
+            "Rewrite the reply using only facts from your verified findings or the user's question."
+        )
+    else:
+        parts.append("Support them with evidence or drop them. Return only corrected claims, with an empty reply.")
+    return "\n".join(parts)
 
 
 class DeepAgentOrchestrator(Orchestrator):

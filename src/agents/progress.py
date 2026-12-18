@@ -102,5 +102,7 @@ class ProgressTracker:
                 text += f", {len(rejected)} rejected (" + ", ".join(f"{n} {c}" for c, n in counts.items()) + ")"
             if output.get("unchecked"):
                 text += f", {len(output['unchecked'])} not deep-checked"
+            if output.get("reply_issue"):
+                text += ", reply rejected (facts not in the findings)"
             return ProgressStep(kind="verify", agent="Verifier", text=text, at=now)
         return None

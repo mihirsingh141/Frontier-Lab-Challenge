@@ -3,9 +3,9 @@ import asyncio
 import pytest
 
 from src.agents.graph import build_report, build_review_graph
-from src.agents.orchestrator import Orchestrator
+from src.agents.orchestrator import Orchestrator, verifier_feedback
 from src.agents.verifier import CitationVerifier
-from src.models import Citation, Finding, InvestigationResult, Source
+from src.models import REPLY_REJECTED, Citation, Finding, InvestigationResult, Rejection, Source
 from src.review_service import ReviewService
 from src.utils.checkpointer.memory_checkpointer import build_memory_saver
 
@@ -142,3 +142,67 @@ def test_a_stopped_turn_is_saved_and_the_agent_is_told_next_turn():
     assert "Your answer to 'slow' was stopped" in calls[2] and calls[2].endswith("instead, this")
     assert [t.answer for t in turns][1] == "Stopped before the answer was finished."
     assert len(turns) == 3
+
+
+class StrictReplies(CitationVerifier):
+    """Citation check, plus a reply check that rejects any reply naming a dollar figure."""
+
+    def __init__(self):
+        self.replies = []
+
+    async def check_reply(self, reply, question, verified):
+        self.replies.append((reply, [f.claim for f in verified]))
+        if "$" not in reply:
+            return None
+        return Rejection(finding=Finding(claim=reply), reason=f"{REPLY_REJECTED}: $4 million", category=REPLY_REJECTED)
+
+
+class ReplyWriter(Orchestrator):
+    """Every claim checks out; the reply comes from a list, one per attempt."""
+
+    def __init__(self, replies):
+        self.replies, self.calls = replies, []
+
+    async def investigate(self, question, rejected):
+        self.calls.append(rejected)
+        reply = self.replies[len(self.calls) - 1]
+        return InvestigationResult(reply=reply, findings=[finding("supported", "r1")], evidence={"r1": "text"})
+
+
+def review(orchestrator, verifier):
+    return asyncio.run(ReviewService(build_review_graph(orchestrator, verifier, build_memory_saver())).review("q", "c1"))
+
+
+def test_a_rejected_reply_is_sent_back_and_its_rewrite_is_shown():
+    orchestrator, verifier = ReplyWriter(["The award grew by $4 million.", "Here is what I found."]), StrictReplies()
+    result = review(orchestrator, verifier)
+    # The agent is told why, as a retry, though every claim passed
+    [told] = orchestrator.calls[1]
+    assert told.category == REPLY_REJECTED and told.finding.claim == "The award grew by $4 million."
+    assert [r for r, _ in verifier.replies] == ["The award grew by $4 million.", "Here is what I found."]
+    assert result.answer.startswith("Here is what I found.") and "removed" not in result.answer
+    assert result.rejected == []  # the reply is not counted as a rejected claim
+
+
+def test_a_reply_still_wrong_after_the_retry_is_removed():
+    orchestrator = ReplyWriter(["Grew by $4 million.", "Still $4 million."])
+    result = review(orchestrator, StrictReplies())
+    assert len(orchestrator.calls) == 2  # one retry only
+    assert "$4 million" not in result.answer
+    assert result.answer.startswith("- supported [1]") and "summary text was removed" in result.answer
+
+
+def test_a_reply_that_passes_is_checked_once_and_shown():
+    orchestrator, verifier = FakeOrchestrator(), StrictReplies()
+    result = review(orchestrator, verifier)
+    assert len(orchestrator.calls) == 2  # the retry is for the unsupported claim
+    assert len(verifier.replies) == 1  # a reply that passed is not checked again
+
+
+def test_the_feedback_asks_for_a_new_reply_only_when_the_reply_was_rejected():
+    claim = Rejection(finding=Finding(claim="made up"), reason="no citation", category="no citation")
+    reply = Rejection(finding=Finding(claim="Grew $4M."), reason="reply adds facts: x", category=REPLY_REJECTED)
+    assert "with an empty reply" in verifier_feedback([claim], retrying=True)
+    both = verifier_feedback([claim, reply], retrying=True)
+    assert "- made up (no citation)" in both and "Your reply was rejected" in both
+    assert "Rewrite the reply" in both and "empty reply" not in both

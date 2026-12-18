@@ -179,3 +179,9 @@ def test_deep_verification_shows_its_start_as_a_step():
     assert ProgressTracker().step(start) is None  # the simple check is instant
     step = ProgressTracker(deep=True).step(start)
     assert (step.agent, step.text) == ("Verifier", "deep check of 3 claim(s)")
+
+
+def test_the_verifier_step_says_when_the_reply_was_rejected():
+    output = {"verified": [1], "rejected": [], "reply_issue": object()}
+    step = ProgressTracker().step(event("on_chain_end", "verifier", "v", {"output": output}, node="verifier"))
+    assert step.text == "1 claim(s) passed, reply rejected (facts not in the findings)"

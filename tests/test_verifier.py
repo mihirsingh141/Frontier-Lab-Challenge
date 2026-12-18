@@ -1,7 +1,9 @@
 import asyncio
 
-from src.agents.verifier import RECORD_CHARS, CitationVerifier, EvidenceVerifier, Verdict, material
-from src.models import Citation, Finding
+from src.agents.verifier import (
+    RECORD_CHARS, CitationVerifier, EvidenceVerifier, ReplyVerdict, Verdict, material, reply_material,
+)
+from src.models import REPLY_REJECTED, Citation, Finding
 
 EVIDENCE = {"usaspending:award:X": '{"record_id": "usaspending:award:X", "total_obligation": 9969539.16}'}
 
@@ -43,8 +45,8 @@ class FakeModel:
         self.sent, self.fail_on = [], fail_on
 
     def with_structured_output(self, schema):
-        assert schema is Verdict
-        return self
+        assert schema in (Verdict, ReplyVerdict)
+        return self if schema is Verdict else ReplyJudge(self)
 
     async def ainvoke(self, messages):
         text = messages[1].content
@@ -84,3 +86,52 @@ def test_the_model_sees_only_the_claims_own_records_marked_as_data_and_long_ones
     assert text.startswith("Claim: Scope is a fence") and "<records>" in text
     assert text.count('<record id="doc:1">') == 1 and "doc:2" not in text
     assert text.rstrip().endswith("[cut]\n</record>\n</records>".rstrip())
+
+
+class ReplyJudge:
+    """The reply check's side of FakeModel: flags a reply that mentions fraud."""
+
+    def __init__(self, model):
+        self.model = model
+
+    async def ainvoke(self, messages):
+        text = messages[1].content
+        self.model.sent.append(text)
+        if self.model.fail_on and self.model.fail_on in text:
+            raise TimeoutError
+        reply = text.split("Reply: ", 1)[1]
+        if "fraud" in reply:
+            return ReplyVerdict(derived=False, reason="The findings say nothing about fraud.")
+        return ReplyVerdict(derived=True, reason="")
+
+
+VERIFIED = [finding("Obligated $9.97 million", "usaspending:award:X")]
+
+
+def check_reply(verifier, reply, question="How much was obligated?"):
+    return asyncio.run(verifier.check_reply(reply, question, VERIFIED))
+
+
+def test_the_deep_check_removes_a_reply_with_facts_the_findings_lack():
+    verifier = EvidenceVerifier(FakeModel())
+    assert check_reply(verifier, "About $10 million was obligated.") is None
+    flagged = check_reply(verifier, "This looks like fraud.")
+    assert flagged.category == REPLY_REJECTED and flagged.finding.claim == "This looks like fraud."
+    assert flagged.reason == "reply adds facts: The findings say nothing about fraud."
+
+
+def test_the_reply_check_sees_the_question_and_verified_claims_but_no_records():
+    text = reply_material("Here it is.", "How much?", VERIFIED)
+    assert "Question: How much?" in text and "- Obligated $9.97 million" in text
+    assert "<records>" not in text and text.endswith("Reply: Here it is.")
+
+
+def test_an_empty_reply_needs_no_model_call_and_a_failed_check_keeps_the_reply():
+    model = FakeModel(fail_on="Reply: Hi")
+    verifier = EvidenceVerifier(model)
+    assert check_reply(verifier, "  ") is None and model.sent == []
+    assert check_reply(verifier, "Hi") is None and len(model.sent) == 1  # shown unchecked, like a finding
+
+
+def test_the_simple_check_leaves_the_reply_unchecked():
+    assert check_reply(CitationVerifier(), "This looks like fraud.") is None

@@ -28,6 +28,10 @@ class Rejection(BaseModel):
     category: str = ""
 
 
+# The category of a Rejection whose "finding" is the reply text, not a claim
+REPLY_REJECTED = "reply adds facts"
+
+
 class InvestigationOutput(BaseModel):
     """What the orchestrator agent must return."""
 
