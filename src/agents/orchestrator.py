@@ -12,7 +12,7 @@ from src.agents.middleware import AnalystFailureMiddleware
 from src.agents import prompts
 from src.agents.evidence import EvidenceRecorder, current_recorder
 from src.agents.harness import restrict_default_tools
-from src.agents.subagents import SKILLS_BY_AGENT, build_subagents
+from src.agents.subagents import build_subagents
 from src.models import REPLY_REJECTED, InvestigationOutput, InvestigationResult, Rejection
 from src.utils.llm_provider import registered_providers
 
@@ -59,9 +59,7 @@ def verifier_feedback(rejected: list[Rejection], retrying: bool) -> str:
 
 
 class DeepAgentOrchestrator(Orchestrator):
-    """The multi-agent design: delegates to three analysts and holds no data tools."""
-
-    max_steps = MAX_STEPS
+    """Delegates to three analysts and holds no data tools."""
 
     def __init__(
         self,
@@ -85,7 +83,8 @@ class DeepAgentOrchestrator(Orchestrator):
         )
         self._agent = create_deep_agent(
             model=model,
-            **self._design(child_model, tools or {}, use_skills),
+            system_prompt=prompts.ORCHESTRATOR,
+            subagents=build_subagents(child_model, tools or {}, use_skills),
             # Skills are read from disk through this backend. virtual_mode confines it to
             # the skills folder, and every write tool is excluded, so it is read-only.
             backend=FilesystemBackend(root_dir=SKILLS_DIR, virtual_mode=True) if use_skills else None,
@@ -96,16 +95,6 @@ class DeepAgentOrchestrator(Orchestrator):
             # Only valid inside a parent graph, so standalone use sets remember=False.
             checkpointer=True if remember else None,
         )
-
-    def _design(
-        self, child_model: BaseChatModel, tools: dict[str, list[BaseTool]], use_skills: bool
-    ) -> dict:
-        """What makes this agent design: its prompt, and who holds the tools. Everything else
-        (memory, verification, limits) is the same for every design."""
-        return {
-            "system_prompt": prompts.ORCHESTRATOR,
-            "subagents": build_subagents(child_model, tools, use_skills),
-        }
 
     async def investigate(
         self, question: str | None, rejected: list[Rejection]
@@ -119,7 +108,7 @@ class DeepAgentOrchestrator(Orchestrator):
         token = current_recorder.set(recorder)
         try:
             state = await self._agent.ainvoke(
-                {"messages": messages}, config={"recursion_limit": self.max_steps}
+                {"messages": messages}, config={"recursion_limit": MAX_STEPS}
             )
         finally:
             current_recorder.reset(token)
@@ -130,21 +119,3 @@ class DeepAgentOrchestrator(Orchestrator):
             evidence=recorder.records,
         )
 
-
-class SingleAgentOrchestrator(DeepAgentOrchestrator):
-    """One agent with every tool and skill and no subagents: the baseline the multi-agent
-    design is compared against."""
-
-    # It does the work of four agents in one run, so it gets their combined step budget
-    max_steps = MAX_STEPS * 4
-
-    def _design(
-        self, child_model: BaseChatModel, tools: dict[str, list[BaseTool]], use_skills: bool
-    ) -> dict:
-        design = {
-            "system_prompt": prompts.SINGLE_AGENT,
-            "tools": [tool for server in tools.values() for tool in server],
-        }
-        if use_skills:
-            design["skills"] = sorted(set(SKILLS_BY_AGENT.values()))
-        return design

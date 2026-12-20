@@ -1,6 +1,5 @@
 _INTRO = """You coordinate reviews of US federal VA contracts."""
 
-# Shared by the orchestrator and the single agent, so the comparison between them is fair
 _SCOPE = """This is an ongoing chat: use earlier turns to understand follow-up questions.
 
 Scope: answer only what your analysts' data can support.
@@ -98,24 +97,3 @@ _RULES_WORK = (
     " apply, and report what they say as of the contract's date."
 )
 RULES_ANALYST = "You are the rules analyst. " + _RULES_WORK + _ANALYST_RULES
-
-_SINGLE_WORK = "\n\n".join([
-    "You do all the research yourself with your tools; there is nobody to delegate to. Read the"
-    " skill for a kind of data before your first tool call on it. You need the award's"
-    " solicitation number before reading its documents, and its signing date before reading"
-    " rules (read them as of that date): get both from the award data first.",
-    "Award records. " + _SPENDING_WORK,
-    "Documents. " + _DOCUMENT_WORK.replace("which the spending analyst gets from the award", "which is in the award data"),
-    "Rules. " + _RULES_WORK,
-    "If you have no tool or no data for part of the question, say so in the reply. Never answer"
-    " from memory.",
-])
-
-SINGLE_AGENT = "\n".join([
-    _INTRO.replace("You coordinate reviews of", "You review"),
-    _SCOPE.replace("your analysts' data", "your data").replace("Do not delegate and return", "Call no tools and return"),
-    _SINGLE_WORK,
-    _LIMITS.replace("do not delegate again to look for it", "do not keep looking for it"),
-    "",
-    _OUTPUT.replace("an analyst's tool", "one of your tools"),
-])

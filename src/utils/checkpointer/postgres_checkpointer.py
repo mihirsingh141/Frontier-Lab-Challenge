@@ -6,7 +6,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
-from src.models import AgentMode, ConversationSummary, ConversationTurn, ReviewResult
+from src.models import ConversationSummary, ConversationTurn, ReviewResult
 from src.utils.checkpointer.base import BaseCheckpointerProvider, ChatStorage, register_checkpointer
 from src.utils.checkpointer.conversation_store import ConversationStore, make_title
 from src.utils.checkpointer.serializer import build_serializer
@@ -34,13 +34,7 @@ CREATE TABLE IF NOT EXISTS chat.turns (
     PRIMARY KEY (conversation_id, turn)
 );
 ALTER TABLE chat.turns ADD COLUMN IF NOT EXISTS sources jsonb NOT NULL DEFAULT '[]';
-ALTER TABLE chat.turns ADD COLUMN IF NOT EXISTS limit_reached text NOT NULL DEFAULT '';
--- Its own table: the mode is fixed when the first message is sent, before the conversation
--- (created with its first finished turn) exists
-CREATE TABLE IF NOT EXISTS chat.conversation_modes (
-    conversation_id uuid PRIMARY KEY,
-    mode text NOT NULL
-)
+ALTER TABLE chat.turns ADD COLUMN IF NOT EXISTS limit_reached text NOT NULL DEFAULT ''
 """
 
 
@@ -55,26 +49,6 @@ class PostgresConversationStore(ConversationStore):
             for statement in CONVERSATION_TABLES.split(";"):
                 if statement.strip():
                     await db.execute(statement)
-
-    async def lock_mode(self, conversation_id: str, requested: AgentMode) -> AgentMode:
-        # One statement decides, so two first messages sent together cannot pick differently.
-        # A conversation that already has turns but no row predates the choice: multi.
-        async with self._pool.connection() as db:
-            await db.execute(
-                """INSERT INTO chat.conversation_modes (conversation_id, mode)
-                   SELECT %(id)s::uuid, CASE WHEN EXISTS (
-                       SELECT 1 FROM chat.conversations WHERE id = %(id)s::uuid) THEN 'multi' ELSE %(mode)s END
-                   ON CONFLICT (conversation_id) DO NOTHING""",
-                {"id": conversation_id, "mode": requested},
-            )
-        return await self.mode(conversation_id)
-
-    async def mode(self, conversation_id: str) -> AgentMode:
-        async with self._pool.connection() as db:
-            row = await (await db.execute(
-                "SELECT mode FROM chat.conversation_modes WHERE conversation_id = %s", (conversation_id,)
-            )).fetchone()
-        return row["mode"] if row else "multi"
 
     async def add_turn(self, conversation_id: str, question: str, result: ReviewResult) -> None:
         async with self._pool.connection() as db, db.transaction():  # both rows or neither

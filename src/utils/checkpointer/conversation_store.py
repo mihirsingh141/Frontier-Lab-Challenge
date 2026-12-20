@@ -8,7 +8,7 @@ sources. It is opened with the checkpointer and uses the same backend, so the tw
 from abc import ABC, abstractmethod
 from datetime import UTC, datetime
 
-from src.models import AgentMode, ConversationSummary, ConversationTurn, ReviewResult
+from src.models import ConversationSummary, ConversationTurn, ReviewResult
 
 TITLE_CHARS = 80
 
@@ -19,15 +19,6 @@ def make_title(question: str) -> str:
 
 
 class ConversationStore(ABC):
-    @abstractmethod
-    async def lock_mode(self, conversation_id: str, requested: AgentMode) -> AgentMode:
-        """Fix the conversation's agent design on its first message and return it; later calls
-        return the fixed one whatever they ask for. The two designs must not share a memory."""
-
-    @abstractmethod
-    async def mode(self, conversation_id: str) -> AgentMode:
-        """The conversation's agent design; "multi" for conversations from before the choice."""
-
     @abstractmethod
     async def add_turn(self, conversation_id: str, question: str, result: ReviewResult) -> None:
         """Save one finished turn. The first turn creates the conversation, titled by its question."""
@@ -47,14 +38,6 @@ class MemoryConversationStore(ConversationStore):
     def __init__(self) -> None:
         self._titles: dict[str, str] = {}
         self._turns: dict[str, list[ConversationTurn]] = {}
-        self._modes: dict[str, AgentMode] = {}
-
-    async def lock_mode(self, conversation_id: str, requested: AgentMode) -> AgentMode:
-        first = "multi" if conversation_id in self._turns else requested
-        return self._modes.setdefault(conversation_id, first)
-
-    async def mode(self, conversation_id: str) -> AgentMode:
-        return self._modes.get(conversation_id, "multi")
 
     async def add_turn(self, conversation_id: str, question: str, result: ReviewResult) -> None:
         self._titles.setdefault(conversation_id, make_title(question))

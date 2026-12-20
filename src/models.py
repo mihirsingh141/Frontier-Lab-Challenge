@@ -2,8 +2,6 @@
 
 from datetime import datetime
 
-from typing import Literal
-
 from pydantic import BaseModel, Field
 
 
@@ -80,10 +78,6 @@ class Source(BaseModel):
     label: str  # e.g. "Award 36C24424C0031 · RBVETCO, LLC"
     detail: str = ""  # e.g. "USAspending award record" or the SQL query
     url: str = ""  # only links this code built from a known source
-
-
-# "multi": orchestrator and analysts. "single": one agent with every tool. Fixed per conversation
-AgentMode = Literal["multi", "single"]
 
 
 class ReviewResult(BaseModel):

@@ -50,7 +50,6 @@ def open_conversation(conversation_id: str) -> None:
         ]
     st.session_state.history = history
     st.session_state.conversation_id = conversation_id
-    st.session_state.locked_mode = response.json()["agent_mode"]
 
 
 @st.fragment(run_every=2)
@@ -118,37 +117,14 @@ def verification_picker() -> None:
     )
 
 
-AGENT_MODES = {"multi": "Multi-agent", "single": "Single agent"}
-
-
-def agent_picker() -> None:
-    """Which agent design answers. Chosen before a conversation's first message, then locked:
-    the two designs cannot share one memory (the API enforces it too)."""
-    locked = st.session_state.get("locked_mode")
-    st.segmented_control(
-        "Agents", list(AGENT_MODES), format_func=AGENT_MODES.get, width="stretch",
-        # A separate key once locked, so the widget shows the conversation's mode
-        key=f"locked-{locked}" if locked else "agent_mode",
-        default=locked or "multi", disabled=bool(locked),
-        help=(
-            "Multi-agent: an orchestrator delegates to spending, document and rules analysts. "
-            "Single agent: one agent with every tool. Fixed once a conversation starts."
-        ),
-    )
-
-
 def sidebar() -> None:
     with st.sidebar:
         if st.button("New conversation", use_container_width=True):
             st.session_state.history = []
             st.session_state.conversation_id = None
-            st.session_state.locked_mode = None
-        agent_picker()
         model_picker()
         verification_picker()
-        locked = st.session_state.get("locked_mode")  # the greyed-out toggle alone is easy to miss
-        mode = f" · {AGENT_MODES[locked].lower()} (fixed)" if locked else ""
-        st.caption(f"Conversation: {st.session_state.conversation_id or 'not started'}{mode}")
+        st.caption(f"Conversation: {st.session_state.conversation_id or 'not started'}")
         st.divider()
         conversations = past_conversations()
         if conversations is None:
@@ -256,8 +232,6 @@ def open_stream(question: str | None):
             # None if the user deselected both options: fall back to simple
             "verification": st.session_state.get("verification") or "simple",
         }
-        if st.session_state.conversation_id is None:  # later messages keep the locked choice
-            payload["agent_mode"] = st.session_state.get("agent_mode") or "multi"
         return httpx.stream("POST", f"{API_URL}/reviews/stream", json=payload, timeout=timeout)
     return httpx.stream("GET", f"{API_URL}/reviews/{st.session_state.conversation_id}/stream", timeout=timeout)
 
@@ -282,7 +256,6 @@ class LiveView:
         kind = event["type"]
         if kind == "accepted":
             st.session_state.conversation_id = event["conversation_id"]
-            st.session_state.locked_mode = event["agent_mode"]
         elif kind == "queued":
             lines = [f"Queued: {plain(q)}" for q in event["questions"]]
             self.waiting.caption("  \n".join(lines) if lines else "")

@@ -37,9 +37,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Each model's service is still built on first use, so a missing key doesn't stop
         # the API starting
         app.state.review_services = ReviewServices(
-            lambda choice, verification, agent_mode: build_review_service(
+            lambda choice, verification: build_review_service(
                 storage.checkpointer, toolbox.tools, storage.conversations, tracer, choice,
-                verification, agent_mode,
+                verification,
             ),
             config.models,
             settings,

@@ -3,7 +3,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from src.agents.verifier import Verification
-from src.models import AgentMode, Finding, Source
+from src.models import Finding, Source
 
 
 class ReviewRequest(BaseModel):
@@ -16,9 +16,6 @@ class ReviewRequest(BaseModel):
     # simple: every finding cites a record a tool returned. deep: also, a model checks each
     # finding against the full text of its cited records (slower). Can differ per message.
     verification: Verification = "simple"
-    # multi: an orchestrator with three analysts. single: one agent with every tool. Chosen by a
-    # conversation's first message and then fixed; omit it to keep the conversation's choice.
-    agent_mode: AgentMode | None = None
 
 
 class ReviewResponse(BaseModel):

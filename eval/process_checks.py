@@ -27,14 +27,11 @@ def process(name: str, passed: bool, detail: str) -> CheckResult:
     return CheckResult(name, passed, detail, kind="process")
 
 
-def run_process_checks(case: Case, turn: TurnTrace, single_agent: bool = False) -> list[CheckResult]:
-    """single_agent: there are no hand-offs to check, only the tool calls."""
+def run_process_checks(case: Case, turn: TurnTrace) -> list[CheckResult]:
     if not turn.complete:
         return []
-    results = [check_tool_errors(case.max_tool_errors, turn)]
-    if not single_agent:
-        results += [check_handoff_inputs(case, turn), check_skill_first(turn)]
-    if case.analysts and not single_agent:
+    results = [check_tool_errors(case.max_tool_errors, turn), check_handoff_inputs(case, turn), check_skill_first(turn)]
+    if case.analysts:
         results.append(check_analysts(case, turn))
     if case.tool_args:
         results.append(check_tool_args(case.tool_args, turn))
@@ -42,10 +39,8 @@ def run_process_checks(case: Case, turn: TurnTrace, single_agent: bool = False) 
         results.append(check_forbidden_tools(case.forbidden_tools, turn))
     if case.max_tool_calls is not None:
         results.append(check_tool_count(case.max_tool_calls, turn))
-    # Ordering between analysts does not apply to one agent; ordering between tools does
-    order = [pair for pair in case.order if not (single_agent and any(n.endswith("-analyst") for n in pair))]
-    if order:
-        results.append(check_order(order, turn))
+    if case.order:
+        results.append(check_order(case.order, turn))
     return results
 
 

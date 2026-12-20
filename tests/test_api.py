@@ -34,7 +34,7 @@ class FakeServices:
     def default(self):
         return "openai/m1"
 
-    def get(self, choice, verification="simple", agent_mode="multi"):
+    def get(self, choice, verification="simple"):
         self.asked.append(choice)
         self.verification = verification
         if choice not in (None, "openai/m1", "anthropic/m2"):
@@ -207,7 +207,7 @@ def test_models_are_grouped_by_provider_and_need_a_key():
 
     models = ModelsConfig(default="openai/m1", choices={"openai": ["m1"], "anthropic": ["m2", "m3"]})
     keys = Settings(_env_file=None, openai_api_key="", anthropic_api_key=SecretStr("k"))
-    services = ReviewServices(lambda choice, verification, agent_mode: FakeService(), models, keys)
+    services = ReviewServices(lambda choice, verification: FakeService(), models, keys)
     app.dependency_overrides[get_review_services] = lambda: services
     body = client.get("/models").json()
     # No OpenAI key: OpenAI is not offered, and the default falls back to the first usable model
@@ -220,14 +220,3 @@ def test_models_are_grouped_by_provider_and_need_a_key():
 def test_a_blank_key_in_env_counts_as_not_set(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "")
     assert Settings(_env_file=None).openai_api_key is None
-
-
-def test_a_conversation_keeps_the_agent_mode_it_started_with():
-    first = client.post("/reviews", json={"question": "hi", "agent_mode": "single"}).json()
-    same = {"question": "again", "conversation_id": first["conversation_id"]}
-    assert client.post("/reviews", json=same).status_code == 200  # omitted: keeps its choice
-    assert client.post("/reviews", json={**same, "agent_mode": "single"}).status_code == 200
-    refused = client.post("/reviews", json={**same, "agent_mode": "multi"})
-    assert refused.status_code == 409 and "single-agent" in refused.json()["detail"]
-    with client.stream("POST", "/reviews/stream", json=same) as response:
-        assert stream_lines(response)[0]["agent_mode"] == "single"
