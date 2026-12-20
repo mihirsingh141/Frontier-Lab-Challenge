@@ -101,6 +101,12 @@ In a second terminal, start the UI:
 make ui
 ```
 
+Or run the API and the UI as containers too (UI at http://127.0.0.1:8501):
+
+```bash
+docker compose up -d --build
+```
+
 The first run has no data. Load it in this order. All three loads are commands an operator runs,
 not API endpoints.
 

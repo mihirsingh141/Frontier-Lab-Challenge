@@ -1,13 +1,29 @@
 services:
+  ui:
+    build:
+      context: .
+      target: ui
+    environment:
+      API_URL: http://api:8000
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:8501:8501"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
   api:
-    build: .
+    build:
+      context: .
+      target: api
     env_file:
       - path: .env
         required: false
     environment:
-      API_HOST: 0.0.0.0
-      API_PORT: 8000
-      # Inside Compose the database is reached by its service name
       POSTGRES_HOST: postgres
       OPENSEARCH_HOST: opensearch
       MLFLOW_TRACKING_URI: http://mlflow:5000
@@ -17,12 +33,9 @@ services:
       opensearch:
         condition: service_healthy
     ports:
-      # Bound to localhost: the API has no authentication
       - "127.0.0.1:8000:8000"
     volumes:
-      # Baseline database and documents live outside the image
       - ./data:/srv/data
-      # Change models without rebuilding the image
       - ./config:/srv/config:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
@@ -34,15 +47,12 @@ services:
   postgres:
     image: postgres:17-alpine
     environment:
-      # Keep equal to the postgres section of config/config.yaml
       POSTGRES_DB: contract_review
       POSTGRES_USER: contract_review
       POSTGRES_PASSWORD: "c0c4546fa35ed479cf438a41317e644d"
     ports:
-      # Localhost only, so the API can also be run outside Docker against it
       - "127.0.0.1:5432:5432"
     volumes:
-      # Named volume: history survives container restarts and rebuilds
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U contract_review -d contract_review"]
@@ -52,11 +62,9 @@ services:
     restart: unless-stopped
 
   opensearch:
-    # Rules search: keyword (BM25) and vector search in one index
     image: opensearchproject/opensearch:2.19.1
     environment:
       discovery.type: single-node
-      # Local development only: no login or TLS. Turn the security plugin on for real use.
       DISABLE_SECURITY_PLUGIN: "true"
       DISABLE_INSTALL_DEMO_CONFIG: "true"
       OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"
@@ -72,20 +80,16 @@ services:
     restart: unless-stopped
 
   mlflow:
-    # Traces of every agent run (model calls, tool calls, latency, tokens), grouped by conversation
     image: ghcr.io/mlflow/mlflow:v3.18.1
     command:
       - mlflow
       - server
       - --host=0.0.0.0
       - --port=5000
-      # SQLite in a volume: the image has no Postgres driver, and one local file is enough here
       - --backend-store-uri=sqlite:////mlflow/mlflow.db
       - --artifacts-destination=/mlflow/artifacts
-      # Requests must name one of these hosts (MLflow's protection against DNS rebinding)
       - --allowed-hosts=localhost:5001,127.0.0.1:5001,mlflow:5000
     ports:
-      # 5001 on the host: macOS uses 5000 for AirPlay Receiver
       - "127.0.0.1:5001:5000"
     volumes:
       - mlflow_data:/mlflow

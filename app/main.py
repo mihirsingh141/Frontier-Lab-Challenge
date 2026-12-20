@@ -1,3 +1,4 @@
+import argparse
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -60,8 +61,11 @@ def config_error(_: Request, error: ConfigError) -> JSONResponse:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Run the API")
+    parser.add_argument("--host", default="127.0.0.1")
+    args = parser.parse_args()
     configure_logging()
-    uvicorn.run(app, host=settings.api_host, port=settings.api_port)
+    uvicorn.run(app, host=args.host, port=8000)
 
 
 if __name__ == "__main__":

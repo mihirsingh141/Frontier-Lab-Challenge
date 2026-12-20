@@ -19,8 +19,6 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
     sam_api_key: SecretStr | None = None  # only the sam_api document source needs it
-    api_host: str = "127.0.0.1"
-    api_port: int = 8000
     # Overrides postgres.host from config.yaml (Compose reaches it by service name)
     postgres_host: str | None = None
     # Same idea for the rules search service
