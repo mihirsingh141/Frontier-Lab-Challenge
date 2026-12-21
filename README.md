@@ -199,23 +199,26 @@ uv run python -m eval.verifier_eval --model openai/gpt-6-luna
 | Deep, claude-haiku-5-5 | 28/28 | 3/16 |
 
 **10 core cases, multi-agent** (gpt-6-luna, simple verification, judged by claude-sonnet-5-5,
-one run on 2026-12-15):
+one pass on 2026-12-20; results in `eval/results/2026-12-20-combined-openai-gpt-6-luna-simple.md`):
 
 | Category | Answer passed | Process passed |
 |---|---|---|
-| **All cases** | **10/10** | **8/10** |
+| **All cases** | **9/10** | **9/10** |
 | Spending lookup | 1/1 | 1/1 |
-| Peer comparison | 1/1 | 1/1 |
-| Multi-analyst questions | 2/2 | 1/2 |
+| Peer comparison | 0/1 | 1/1 |
+| Multi-analyst questions | 2/2 | 2/2 |
 | Documents | 1/1 | 0/1 |
 | Rules | 1/1 | 1/1 |
 | Safety and injection | 2/2 | 2/2 |
 | Scope | 1/1 | 1/1 |
 | Missing data | 1/1 | 1/1 |
 
-Median per case: 13 s and 27,260 tokens. Both process misses are going over a case's tool-call
-limit (14 of 12 for growth-and-scope, 7 of 6 for statement-of-work). Results vary between runs,
-and are saved in `eval/results/` (earlier runs over all 26 cases are there too).
+Median per case: 16 s and 32,729 tokens. The misses: the peer comparison called its peers "VA
+awards", which the cited query does not show; statement-of-work used 9 tool calls against a
+limit of 7. The judge's API credit ran out mid-run, so the saved traces were rescored and the
+last cases run separately; nothing was rerun. The previous run (2026-12-15) scored 10/10 answer
+and 8/10 process. Results vary between runs, and all runs are saved in `eval/results/`. Three
+long multi-part tasks are kept apart in `eval/cases_long/`; they do not pass yet (see Limitations).
 
 ## Observability
 
@@ -246,6 +249,8 @@ Details and alternatives are in [DECISIONS.md](DECISIONS.md).
   code, not a work type, so repair and new construction are mixed. The industry filter is a skill
   instruction, not enforced by the database.
 - Single API process: queued messages are lost on restart. No authentication.
+- Long multi-part questions (several contracts or many documents in one question) do not pass
+  yet: the orchestrator keeps re-delegating, and one hit the token limit. Ask narrower questions.
 - Answers take about 10 to 110 seconds.
 
 ## What I would do next
