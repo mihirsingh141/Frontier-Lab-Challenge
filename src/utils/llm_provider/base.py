@@ -22,7 +22,7 @@ class BaseChatLLMModel(ABC):
         api_key: SecretStr | None,
         timeout: float = 60,
         max_retries: int = 3,
-        max_tokens: int = 4096,
+        max_tokens: int = 16384,
     ) -> None:
         self.model_name = model_name
         self.api_key = api_key
