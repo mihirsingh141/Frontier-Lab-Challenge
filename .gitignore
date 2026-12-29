@@ -7,3 +7,6 @@ __pycache__/
 # Built or downloaded locally, not source
 data/*
 !data/.gitkeep
+# Private working notes, kept locally
+DECISIONS.md
+PLAN.md

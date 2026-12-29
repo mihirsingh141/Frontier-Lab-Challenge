@@ -227,8 +227,6 @@ grouped by session. Each model call (time, tokens) and tool call (inputs, output
 
 ## Trade-offs
 
-Details and alternatives are in [DECISIONS.md](DECISIONS.md).
-
 | Choice | Gain | Cost |
 |---|---|---|
 | Orchestrator + 3 analysts, not one agent | Small tool set and prompt per agent; parallel work | More model calls and latency; hand-offs can go wrong |
